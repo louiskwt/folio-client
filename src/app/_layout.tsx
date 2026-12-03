@@ -1,25 +1,56 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Text, useColorScheme, View } from 'react-native';
 
-import { getDatabase } from '@/db/client';
-import { useStackScreenOptions } from '@/ui/theme';
+import { prepareDatabase } from '@/db/client';
+import '@/ui/document';
+import { useAppStyles, useStackScreenOptions } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const scheme = useColorScheme();
+  const styles = useAppStyles();
   const screenOptions = useStackScreenOptions();
+  const [ready, setReady] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      getDatabase();
-    } finally {
-      SplashScreen.hideAsync();
-    }
+    let cancelled = false;
+    prepareDatabase()
+      .then(() => {
+        if (!cancelled) {
+          setReady(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setDbError(error instanceof Error ? error.message : 'The library could not be opened.');
+        }
+      })
+      .finally(() => {
+        SplashScreen.hideAsync();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  if (dbError) {
+    return (
+      <View style={styles.screen}>
+        <View style={styles.listContent}>
+          <Text style={styles.body}>{dbError}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (!ready) {
+    return <View style={styles.screen} />;
+  }
 
   return (
     <>

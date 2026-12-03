@@ -1,4 +1,4 @@
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS pieces (
@@ -47,6 +47,7 @@ CREATE INDEX IF NOT EXISTS attempts_row_created ON attempts (row_id, created_at)
 `;
 
 let database: SQLiteDatabase | null = null;
+let opening: Promise<SQLiteDatabase> | null = null;
 
 function migrate(db: SQLiteDatabase) {
   db.execSync('PRAGMA foreign_keys = ON;');
@@ -59,10 +60,28 @@ function migrate(db: SQLiteDatabase) {
   db.execSync('PRAGMA user_version = 1;');
 }
 
+export function prepareDatabase(): Promise<SQLiteDatabase> {
+  if (database) {
+    return Promise.resolve(database);
+  }
+  if (!opening) {
+    opening = openDatabaseAsync('folio.db')
+      .then((db) => {
+        migrate(db);
+        database = db;
+        return db;
+      })
+      .catch((error: unknown) => {
+        opening = null;
+        throw error;
+      });
+  }
+  return opening;
+}
+
 export function getDatabase(): SQLiteDatabase {
   if (!database) {
-    database = openDatabaseSync('folio.db');
-    migrate(database);
+    throw new Error('The library is still opening.');
   }
   return database;
 }
