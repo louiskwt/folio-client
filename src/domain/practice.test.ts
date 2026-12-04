@@ -74,7 +74,7 @@ describe('fields', () => {
     ]);
     expect(removeField(['headword'], 'headword')).toEqual({
       ok: false,
-      error: 'A piece keeps at least one field.',
+      error: 'A deck keeps at least one field.',
     });
   });
 

@@ -1,3 +1,6 @@
+// Rules for the ordered field names on a deck.
+// src/db/decks.ts calls these and then writes the tables. Keep SQLite out of this file.
+
 import type { Recipe } from './types';
 
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9 ]*$/;
@@ -11,7 +14,7 @@ export function validateFieldName(raw: string, fields: readonly string[]): strin
     return 'Use letters, numbers, and spaces, starting with a letter.';
   }
   if (fields.some((field) => field.toLowerCase() === name.toLowerCase())) {
-    return 'That field is already on this piece.';
+    return 'That field is already on this deck.';
   }
   return null;
 }
@@ -33,10 +36,10 @@ export function removeField(
   name: string,
 ): { ok: true; fields: string[] } | { ok: false; error: string } {
   if (fields.length <= 1) {
-    return { ok: false, error: 'A piece keeps at least one field.' };
+    return { ok: false, error: 'A deck keeps at least one field.' };
   }
   if (!fields.includes(name)) {
-    return { ok: false, error: 'That field is not on this piece.' };
+    return { ok: false, error: 'That field is not on this deck.' };
   }
   return { ok: true, fields: fields.filter((field) => field !== name) };
 }
@@ -66,23 +69,23 @@ export function recipeForFields(fields: readonly string[], recipe: Recipe): Reci
   return { ...recipe, promptField, answerField };
 }
 
-export function cellsForFields(
-  cells: Record<string, string>,
+export function valuesForFields(
+  values: Record<string, string>,
   fields: readonly string[],
 ): Record<string, string> {
   const next: Record<string, string> = {};
   for (const field of fields) {
-    next[field] = cells[field] ?? '';
+    next[field] = values[field] ?? '';
   }
   return next;
 }
 
-export function rowPreview(cells: Record<string, string>, fields: readonly string[]): string {
+export function cardPreview(values: Record<string, string>, fields: readonly string[]): string {
   for (const field of fields) {
-    const value = cells[field]?.replace(/\s+/g, ' ').trim();
+    const value = values[field]?.replace(/\s+/g, ' ').trim();
     if (value) {
       return value;
     }
   }
-  return 'Empty row';
+  return 'Empty card';
 }

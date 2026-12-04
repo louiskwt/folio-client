@@ -1,3 +1,9 @@
+// Shared vocabulary for a deck.
+// Deck is the full record: export, Folio JSON, and the domain tests use it.
+// Screens usually hold a smaller shape from src/db/decks.ts (DeckSummary, DeckDetail, SessionPlan).
+// The stored form of the same ideas is the tables in src/db/client.ts.
+// order and cards are built in one pass when a full deck is loaded. SQLite keeps position, not this map.
+
 export type Mode = 'recall' | 'spelling';
 
 export type Verdict = 'right' | 'wrong' | 'shown';
@@ -12,8 +18,8 @@ export type Recipe = {
 
 export type Attempt = {
   id: string;
-  pieceId: string;
-  rowId: string;
+  deckId: string;
+  cardId: string;
   mode: Mode;
   promptField: string;
   answerField: string;
@@ -22,26 +28,26 @@ export type Attempt = {
   createdAt: number;
 };
 
-export type PieceRow = {
+export type Card = {
   id: string;
-  position: number;
-  cells: Record<string, string>;
+  values: Record<string, string>;
 };
 
-export type PieceParent = {
+export type DeckParent = {
   id: string;
   title: string;
 };
 
-export type Piece = {
+export type Deck = {
   id: string;
   title: string;
   visibility: Visibility;
-  parent: PieceParent | null;
+  parent: DeckParent | null;
   fields: string[];
   recipe: Recipe;
   reviewMisses: boolean;
-  rows: PieceRow[];
+  order: string[];
+  cards: Map<string, Card>;
   attempts: Attempt[];
   createdAt: number;
   updatedAt: number;

@@ -1,9 +1,12 @@
+// Walks the card ids from getSessionPlan. Check and Show each append an attempt; Next does not.
+// A misses session keeps a card only when its newest verdict is "wrong", so a later Show takes that card out of the list.
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { checkResponse, sessionHint, spellingMask } from '@/domain';
-import { getRow, getSessionPlan, recordAttempt, type SessionPlan, type StoredRow } from '@/db/pieces';
+import { getCard, getSessionPlan, recordAttempt, type SessionPlan, type StoredCard } from '@/db/decks';
 import { Button } from '@/ui/button';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, usePalette } from '@/ui/theme';
@@ -23,7 +26,7 @@ export default function SessionScreen() {
   const [plan, setPlan] = useState<SessionPlan | null>(null);
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
-  const [row, setRow] = useState<StoredRow | null>(null);
+  const [card, setCard] = useState<StoredCard | null>(null);
   const [draft, setDraft] = useState('');
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle', text: '' });
 
@@ -37,8 +40,8 @@ export default function SessionScreen() {
   }, [id]);
 
   useEffect(() => {
-    const rowId = plan?.rowIds[index];
-    setRow(rowId ? getRow(rowId) : null);
+    const cardId = plan?.cardIds[index];
+    setCard(cardId ? getCard(cardId) : null);
   }, [index, plan]);
 
   const onChangeDraft = useCallback(
@@ -55,10 +58,10 @@ export default function SessionScreen() {
   );
 
   const onCheck = useCallback(() => {
-    if (!plan || !row) {
+    if (!plan || !card) {
       return;
     }
-    const expected = row.cells[plan.recipe.answerField] ?? '';
+    const expected = card.values[plan.recipe.answerField] ?? '';
     const result = checkResponse(draft, expected, plan.recipe);
     if (!result.ok) {
       setFeedback({
@@ -68,8 +71,8 @@ export default function SessionScreen() {
       return;
     }
     recordAttempt({
-      pieceId: id,
-      rowId: row.id,
+      deckId: id,
+      cardId: card.id,
       mode: plan.recipe.mode,
       promptField: plan.recipe.promptField,
       answerField: plan.recipe.answerField,
@@ -81,16 +84,16 @@ export default function SessionScreen() {
       text:
         result.verdict === 'right' ? 'Matched.' : `Recorded as a miss. The response is "${result.expected}".`,
     });
-  }, [draft, id, plan, row]);
+  }, [card, draft, id, plan]);
 
   const onShow = useCallback(() => {
-    if (!plan || !row) {
+    if (!plan || !card) {
       return;
     }
-    const expected = row.cells[plan.recipe.answerField] ?? '';
+    const expected = card.values[plan.recipe.answerField] ?? '';
     recordAttempt({
-      pieceId: id,
-      rowId: row.id,
+      deckId: id,
+      cardId: card.id,
       mode: plan.recipe.mode,
       promptField: plan.recipe.promptField,
       answerField: plan.recipe.answerField,
@@ -101,7 +104,7 @@ export default function SessionScreen() {
       kind: 'shown',
       text: `Shown, and not scored. The response is "${expected}".`,
     });
-  }, [draft, id, plan, row]);
+  }, [card, draft, id, plan]);
 
   const onNext = useCallback(() => {
     setDraft('');
@@ -121,20 +124,20 @@ export default function SessionScreen() {
     return (
       <View style={styles.screen}>
         <View style={styles.listContent}>
-          <Text style={styles.body}>This piece is not on the phone.</Text>
+          <Text style={styles.body}>This deck is not on the phone.</Text>
         </View>
       </View>
     );
   }
 
-  if (plan.rowIds.length === 0) {
+  if (plan.cardIds.length === 0) {
     return (
       <View style={styles.screen}>
         <View style={styles.sessionContent}>
           <Text style={styles.body}>
             {plan.reviewMisses
-              ? 'No misses on this piece. Review only includes rows whose latest attempt was wrong.'
-              : 'This piece has no rows yet.'}
+              ? 'No misses on this deck. Review only includes cards whose latest attempt was wrong.'
+              : 'This deck has no cards yet.'}
           </Text>
           <Button label="Back" onPress={goBack} styles={styles} />
         </View>
@@ -142,24 +145,24 @@ export default function SessionScreen() {
     );
   }
 
-  if (index >= plan.rowIds.length) {
+  if (index >= plan.cardIds.length) {
     return (
       <View style={styles.screen}>
         <View style={styles.sessionContent}>
-          <Text style={styles.body}>End of the piece.</Text>
+          <Text style={styles.body}>End of the deck.</Text>
           <Button label="Done" kind="primary" onPress={goBack} styles={styles} />
         </View>
       </View>
     );
   }
 
-  if (!row) {
+  if (!card) {
     return <View style={styles.screen} />;
   }
 
-  const prompt = row.cells[plan.recipe.promptField]?.trim() || 'The prompt field is empty.';
-  const expected = row.cells[plan.recipe.answerField] ?? '';
-  const isLast = index >= plan.rowIds.length - 1;
+  const prompt = card.values[plan.recipe.promptField]?.trim() || 'The prompt field is empty.';
+  const expected = card.values[plan.recipe.answerField] ?? '';
+  const isLast = index >= plan.cardIds.length - 1;
   const feedbackStyle =
     feedback.kind === 'right' ? styles.feedbackGood : feedback.kind === 'wrong' ? styles.feedbackBad : styles.meta;
 
@@ -171,7 +174,7 @@ export default function SessionScreen() {
       automaticallyAdjustKeyboardInsets
     >
       <Text style={styles.meta}>
-        Row {index + 1} of {plan.rowIds.length}
+        Card {index + 1} of {plan.cardIds.length}
         {plan.reviewMisses ? ' · Misses' : ''}
       </Text>
       <Text style={styles.label}>{plan.recipe.mode === 'spelling' ? 'Spell the answer' : 'Respond'}</Text>
@@ -180,13 +183,13 @@ export default function SessionScreen() {
       <TextInput
         value={draft}
         onChangeText={onChangeDraft}
-        onSubmitEditing={onCheck}
         style={styles.input}
         placeholder={plan.recipe.mode === 'spelling' ? 'Type the spelling' : 'Type the response'}
         placeholderTextColor={palette.secondary}
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
+        onSubmitEditing={onCheck}
       />
       <View style={styles.buttonRow}>
         <Button label="Check" kind="primary" onPress={onCheck} styles={styles} />

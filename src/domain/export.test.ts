@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { indexCards } from './deck';
 import { buildExport, parseFolioJson, quizletCard, toAnki, toCsv, toFolioJson, toMarkdown, toQuizlet } from './export';
-import type { Piece } from './types';
+import type { Deck } from './types';
 
 const briefRows = [
   {
@@ -31,24 +32,28 @@ const briefRows = [
   },
 ];
 
-const piece: Piece = {
-  id: 'piece-1',
+const indexed = indexCards(
+  briefRows.map((values, index) => ({
+    id: `card-${index + 1}`,
+    values: index === 0 ? { ...values, example: 'Line one\nline\ttwo' } : values,
+  })),
+);
+
+const deck: Deck = {
+  id: 'deck-1',
   title: 'Formal lexis',
   visibility: 'private',
   parent: { id: 'seed-1', title: 'HKDSE English writing lexis' },
   fields: ['headword', 'sense', 'example'],
   recipe: { promptField: 'sense', answerField: 'headword', mode: 'spelling' },
   reviewMisses: false,
-  rows: briefRows.map((cells, index) => ({
-    id: `row-${index + 1}`,
-    position: index,
-    cells: index === 0 ? { ...cells, example: 'Line one\nline\ttwo' } : cells,
-  })),
+  order: indexed.order,
+  cards: indexed.cards,
   attempts: [
     {
       id: 'attempt-1',
-      pieceId: 'piece-1',
-      rowId: 'row-1',
+      deckId: 'deck-1',
+      cardId: 'card-1',
       mode: 'spelling',
       promptField: 'sense',
       answerField: 'headword',
@@ -63,16 +68,53 @@ const piece: Piece = {
 
 describe('exporters', () => {
   it('round-trips the recipe, remix parent, and attempts in Folio JSON', () => {
-    const parsed = parseFolioJson(toFolioJson(piece));
-    expect(parsed.recipe).toEqual(piece.recipe);
-    expect(parsed.parent).toEqual(piece.parent);
-    expect(parsed.attempts).toEqual(piece.attempts);
-    expect(parsed.rows[0]?.cells.example).toBe('Line one\nline\ttwo');
-    expect(parsed.fields).toEqual(piece.fields);
+    const parsed = parseFolioJson(toFolioJson(deck));
+    expect(parsed.recipe).toEqual(deck.recipe);
+    expect(parsed.parent).toEqual(deck.parent);
+    expect(parsed.attempts).toEqual(deck.attempts);
+    expect(parsed.order).toEqual(deck.order);
+    expect(parsed.cards.get('card-1')?.values.example).toBe('Line one\nline\ttwo');
+    expect(parsed.fields).toEqual(deck.fields);
+    expect(toFolioJson(deck)).toContain('"version": 2');
+  });
+
+  it('reads a version 1 Folio file into a deck', () => {
+    const parsed = parseFolioJson(
+      JSON.stringify({
+        format: 'folio',
+        version: 1,
+        piece: {
+          id: 'piece-1',
+          title: 'Formal lexis',
+          visibility: 'private',
+          parent: null,
+          fields: ['headword', 'sense'],
+          recipe: { promptField: 'sense', answerField: 'headword', mode: 'recall' },
+          reviewMisses: false,
+          rows: [{ id: 'row-1', cells: { headword: 'advocate', sense: 'support' } }],
+          attempts: [
+            {
+              id: 'attempt-1',
+              pieceId: 'piece-1',
+              rowId: 'row-1',
+              mode: 'recall',
+              promptField: 'sense',
+              answerField: 'headword',
+              response: 'advocate',
+              verdict: 'right',
+              createdAt: 10,
+            },
+          ],
+        },
+      }),
+    );
+    expect(parsed.id).toBe('piece-1');
+    expect(parsed.cards.get('row-1')?.values).toEqual({ headword: 'advocate', sense: 'support' });
+    expect(parsed.attempts[0]).toMatchObject({ deckId: 'piece-1', cardId: 'row-1', verdict: 'right' });
   });
 
   it('writes Anki headers and keeps every field on one line', () => {
-    const anki = toAnki(piece);
+    const anki = toAnki(deck);
     expect(anki.startsWith('#separator:Tab\n#html:false\n#columns:headword,sense,example\n')).toBe(true);
     const dataLines = anki.split('\n').filter((line) => line && !line.startsWith('#'));
     expect(dataLines).toHaveLength(briefRows.length);
@@ -84,12 +126,12 @@ describe('exporters', () => {
   });
 
   it('builds a Quizlet card from the recipe and appends the other fields', () => {
-    const card = quizletCard(piece.fields, briefRows[0], piece.recipe);
+    const card = quizletCard(deck.fields, briefRows[0], deck.recipe);
     expect(card).toEqual({
       term: 'publicly support a proposal',
       definition: 'advocate — Several students ___ for a later start.',
     });
-    const lines = toQuizlet(piece).split('\n');
+    const lines = toQuizlet(deck).split('\n');
     expect(lines).toHaveLength(briefRows.length);
     expect(lines[0]).toBe(
       'publicly support a proposal\tadvocate — Line one line two',
@@ -97,24 +139,22 @@ describe('exporters', () => {
   });
 
   it('quotes CSV cells that contain commas or quotes', () => {
-    const quoted: Piece = {
-      ...piece,
+    const quotedCards = indexCards([
+      { id: 'card-q', values: { example: 'say "hello", friend', headword: 'advocate' } },
+    ]);
+    const quoted: Deck = {
+      ...deck,
       fields: ['example', 'headword'],
-      rows: [
-        {
-          id: 'row-q',
-          position: 0,
-          cells: { example: 'say "hello", friend', headword: 'advocate' },
-        },
-      ],
+      order: quotedCards.order,
+      cards: quotedCards.cards,
     };
     expect(toCsv(quoted)).toBe('example,headword\r\n"say ""hello"", friend",advocate');
   });
 
   it('writes a readable Markdown list and names each export file', () => {
-    expect(toMarkdown(piece)).toContain('## advocate');
-    expect(toMarkdown(piece)).toContain('Remix of HKDSE English writing lexis.');
-    expect(buildExport(piece, 'anki').filename).toBe('formal-lexis.anki.txt');
-    expect(buildExport(piece, 'folio').contents).toContain('"format": "folio"');
+    expect(toMarkdown(deck)).toContain('## advocate');
+    expect(toMarkdown(deck)).toContain('Remix of HKDSE English writing lexis.');
+    expect(buildExport(deck, 'anki').filename).toBe('formal-lexis.anki.txt');
+    expect(buildExport(deck, 'folio').contents).toContain('"format": "folio"');
   });
 });

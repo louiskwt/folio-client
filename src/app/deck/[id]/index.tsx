@@ -1,3 +1,6 @@
+// Deck editor: title, field list, recipe summary, review-misses switch, and card previews.
+// Field rules live in src/domain/fields.ts. This screen calls the wrappers in src/db/decks.ts, which persist them.
+
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -5,31 +8,31 @@ import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { recipeIsPracticable } from '@/domain';
 import {
-  addPieceField,
-  deletePiece,
-  getPieceDetail,
-  movePieceField,
-  removePieceField,
+  addDeckField,
+  deleteDeck,
+  getDeckDetail,
+  moveDeckField,
+  removeDeckField,
   setReviewMisses,
   updateTitle,
-  type PieceDetail,
-} from '@/db/pieces';
+  type DeckDetail,
+} from '@/db/decks';
 import { Button } from '@/ui/button';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
-type RowItem = { id: string; preview: string };
+type CardItem = { id: string; preview: string };
 
-function keyExtractor(item: RowItem) {
+function keyExtractor(item: CardItem) {
   return item.id;
 }
 
-const RowLine = memo(function RowLine({
+const CardLine = memo(function CardLine({
   item,
   styles,
   onPress,
 }: {
-  item: RowItem;
+  item: CardItem;
   styles: AppStyles;
   onPress: (id: string) => void;
 }) {
@@ -87,56 +90,56 @@ const FieldLine = memo(function FieldLine({
   );
 });
 
-export default function PieceScreen() {
+export default function DeckScreen() {
   const styles = useAppStyles();
   const palette = usePalette();
   const { id: idParam } = useLocalSearchParams<{ id: string }>();
   const id = routeParam(idParam);
-  const [detail, setDetail] = useState<PieceDetail | null>(null);
+  const [detail, setDetail] = useState<DeckDetail | null>(null);
   const [title, setTitle] = useState('');
   const [fieldName, setFieldName] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(() => {
-    setDetail(getPieceDetail(id));
+    setDetail(getDeckDetail(id));
   }, [id]);
 
   useFocusEffect(
     useCallback(() => {
-      const next = getPieceDetail(id);
+      const next = getDeckDetail(id);
       setDetail(next);
       setTitle(next?.title ?? '');
       setLoaded(true);
     }, [id]),
   );
 
-  const openRow = useCallback(
-    (rowId: string) => {
-      router.push({ pathname: '/piece/[id]/row/[rowId]', params: { id, rowId } });
+  const openCard = useCallback(
+    (cardId: string) => {
+      router.push({ pathname: '/deck/[id]/card/[cardId]', params: { id, cardId } });
     },
     [id],
   );
 
-  const addRow = useCallback(() => {
-    router.push({ pathname: '/piece/[id]/row/[rowId]', params: { id, rowId: 'new' } });
+  const addCard = useCallback(() => {
+    router.push({ pathname: '/deck/[id]/card/[cardId]', params: { id, cardId: 'new' } });
   }, [id]);
 
   const openRecipe = useCallback(() => {
-    router.push({ pathname: '/piece/[id]/recipe', params: { id } });
+    router.push({ pathname: '/deck/[id]/recipe', params: { id } });
   }, [id]);
 
   const openSession = useCallback(() => {
-    router.push({ pathname: '/piece/[id]/session', params: { id } });
+    router.push({ pathname: '/deck/[id]/session', params: { id } });
   }, [id]);
 
   const openExport = useCallback(() => {
-    router.push({ pathname: '/piece/[id]/export', params: { id } });
+    router.push({ pathname: '/deck/[id]/export', params: { id } });
   }, [id]);
 
   const onMove = useCallback(
     (name: string, direction: -1 | 1) => {
-      movePieceField(id, name, direction);
+      moveDeckField(id, name, direction);
       reload();
     },
     [id, reload],
@@ -144,7 +147,7 @@ export default function PieceScreen() {
 
   const onRemove = useCallback(
     (name: string) => {
-      const result = removePieceField(id, name);
+      const result = removeDeckField(id, name);
       if (!result.ok) {
         setFieldError(result.error);
         return;
@@ -156,7 +159,7 @@ export default function PieceScreen() {
   );
 
   const addField = useCallback(() => {
-    const result = addPieceField(id, fieldName);
+    const result = addDeckField(id, fieldName);
     if (!result.ok) {
       setFieldError(result.error);
       return;
@@ -180,13 +183,13 @@ export default function PieceScreen() {
   );
 
   const confirmDelete = useCallback(() => {
-    Alert.alert('Delete this piece?', 'The rows and attempts on this phone are removed.', [
+    Alert.alert('Delete this deck?', 'The cards and attempts on this phone are removed.', [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          deletePiece(id);
+          deleteDeck(id);
           router.back();
         },
       },
@@ -194,15 +197,15 @@ export default function PieceScreen() {
   }, [id]);
 
   const renderItem = useCallback(
-    ({ item }: { item: RowItem }) => <RowLine item={item} styles={styles} onPress={openRow} />,
-    [openRow, styles],
+    ({ item }: { item: CardItem }) => <CardLine item={item} styles={styles} onPress={openCard} />,
+    [openCard, styles],
   );
 
   const header = useMemo(() => {
     if (!detail) {
       return null;
     }
-    const canPractice = recipeIsPracticable(detail.recipe) && detail.rows.length > 0;
+    const canPractice = recipeIsPracticable(detail.recipe) && detail.cards.length > 0;
     return (
       <View style={styles.block}>
         {detail.parentTitle ? (
@@ -214,7 +217,7 @@ export default function PieceScreen() {
           onChangeText={setTitle}
           onEndEditing={saveTitle}
           style={styles.input}
-          placeholder="Untitled piece"
+          placeholder="Untitled deck"
           placeholderTextColor={palette.secondary}
         />
         <Text style={styles.label}>Fields</Text>
@@ -252,7 +255,7 @@ export default function PieceScreen() {
         <View style={styles.switchRow}>
           <View style={styles.stack}>
             <Text style={styles.rowTitle}>Review misses</Text>
-            <Text style={styles.meta}>Only rows whose latest attempt was wrong.</Text>
+            <Text style={styles.meta}>Only cards whose latest attempt was wrong.</Text>
           </View>
           <Switch
             value={detail.reviewMisses}
@@ -263,14 +266,14 @@ export default function PieceScreen() {
         <View style={styles.buttonRow}>
           <Button label="Practice" kind="primary" onPress={openSession} styles={styles} disabled={!canPractice} />
           <Button label="Export" onPress={openExport} styles={styles} />
-          <Button label="Add row" onPress={addRow} styles={styles} />
+          <Button label="Add card" onPress={addCard} styles={styles} />
         </View>
-        <Text style={styles.label}>Rows</Text>
+        <Text style={styles.label}>Cards</Text>
       </View>
     );
   }, [
+    addCard,
     addField,
-    addRow,
     detail,
     fieldError,
     fieldName,
@@ -291,7 +294,7 @@ export default function PieceScreen() {
   const footer = useMemo(
     () => (
       <View style={styles.block}>
-        <Button label="Delete piece" kind="danger" onPress={confirmDelete} styles={styles} />
+        <Button label="Delete deck" kind="danger" onPress={confirmDelete} styles={styles} />
       </View>
     ),
     [confirmDelete, styles],
@@ -305,7 +308,7 @@ export default function PieceScreen() {
     return (
       <View style={styles.screen}>
         <View style={styles.listContent}>
-          <Text style={styles.body}>This piece is not on the phone.</Text>
+          <Text style={styles.body}>This deck is not on the phone.</Text>
         </View>
       </View>
     );
@@ -315,12 +318,12 @@ export default function PieceScreen() {
     <View style={styles.screen}>
       <FlashList
         style={styles.screen}
-        data={detail.rows}
+        data={detail.cards}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
-        ListEmptyComponent={<Text style={styles.empty}>No rows yet.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>No cards yet.</Text>}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
       />

@@ -1,13 +1,15 @@
+// Library. Reloads from SQLite whenever the screen is focused, so a deck edited underneath is current on the way back.
+
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { createPiece, listPieces, type PieceSummary } from '@/db/pieces';
+import { createDeck, listDecks, type DeckSummary } from '@/db/decks';
 import { Button } from '@/ui/button';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
 
-function keyExtractor(item: PieceSummary) {
+function keyExtractor(item: DeckSummary) {
   return item.id;
 }
 
@@ -16,14 +18,14 @@ const LibraryRow = memo(function LibraryRow({
   styles,
   onPress,
 }: {
-  item: PieceSummary;
+  item: DeckSummary;
   styles: AppStyles;
   onPress: (id: string) => void;
 }) {
   const handlePress = useCallback(() => {
     onPress(item.id);
   }, [item.id, onPress]);
-  const count = `${item.rowCount} ${item.rowCount === 1 ? 'row' : 'rows'}`;
+  const count = `${item.cardCount} ${item.cardCount === 1 ? 'card' : 'cards'}`;
   const meta = item.parentTitle ? `${count} · Remix of ${item.parentTitle}` : count;
 
   return (
@@ -49,9 +51,9 @@ const LibraryHeader = memo(function LibraryHeader({
 }) {
   return (
     <View style={styles.block}>
-      <Text style={styles.body}>Private pieces on this phone. Studying and export do not use the network.</Text>
+      <Text style={styles.body}>Private decks on this phone. Studying and export do not use the network.</Text>
       <View style={styles.buttonRow}>
-        <Button label="New piece" kind="primary" onPress={onCreate} styles={styles} />
+        <Button label="New deck" kind="primary" onPress={onCreate} styles={styles} />
         <Button label="Remix a seed" onPress={onSeeds} styles={styles} />
       </View>
     </View>
@@ -60,21 +62,21 @@ const LibraryHeader = memo(function LibraryHeader({
 
 export default function LibraryScreen() {
   const styles = useAppStyles();
-  const [pieces, setPieces] = useState<PieceSummary[]>([]);
+  const [decks, setDecks] = useState<DeckSummary[]>([]);
 
   const refresh = useCallback(() => {
-    setPieces(listPieces());
+    setDecks(listDecks());
   }, []);
 
   useFocusEffect(refresh);
 
-  const openPiece = useCallback((pieceId: string) => {
-    router.push({ pathname: '/piece/[id]', params: { id: pieceId } });
+  const openDeck = useCallback((deckId: string) => {
+    router.push({ pathname: '/deck/[id]', params: { id: deckId } });
   }, []);
 
   const create = useCallback(() => {
-    const id = createPiece();
-    router.push({ pathname: '/piece/[id]', params: { id } });
+    const id = createDeck();
+    router.push({ pathname: '/deck/[id]', params: { id } });
   }, []);
 
   const openSeeds = useCallback(() => {
@@ -82,8 +84,8 @@ export default function LibraryScreen() {
   }, []);
 
   const renderItem = useCallback(
-    ({ item }: { item: PieceSummary }) => <LibraryRow item={item} styles={styles} onPress={openPiece} />,
-    [openPiece, styles],
+    ({ item }: { item: DeckSummary }) => <LibraryRow item={item} styles={styles} onPress={openDeck} />,
+    [openDeck, styles],
   );
 
   const header = useMemo(
@@ -92,7 +94,7 @@ export default function LibraryScreen() {
   );
 
   const empty = useMemo(
-    () => <Text style={styles.empty}>No pieces yet. Write one, or remix the writing list.</Text>,
+    () => <Text style={styles.empty}>No decks yet. Write one, or remix the writing list.</Text>,
     [styles],
   );
 
@@ -100,7 +102,7 @@ export default function LibraryScreen() {
     <View style={styles.screen}>
       <FlashList
         style={styles.screen}
-        data={pieces}
+        data={decks}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ListHeaderComponent={header}

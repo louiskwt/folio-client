@@ -1,3 +1,6 @@
+// The only bundled list. src/app/seeds.tsx passes this object to remixSeed.
+// Another seed is a sibling module that exports a SeedList, plus a button on that screen.
+
 import type { SeedList } from './types';
 
 const PAPER = 'HKDSE English Paper 2';
@@ -10,7 +13,7 @@ function entry(
   example: string,
 ) {
   return {
-    cells: {
+    values: {
       headword,
       'part of speech': partOfSpeech,
       sense,
@@ -25,12 +28,12 @@ export const hkdseWritingSeed: SeedList = {
   id: 'seed-hkdse-english-paper-2-writing',
   title: 'HKDSE English writing lexis',
   summary:
-    'Forty original rows for formal letters and argument essays. Each row has a headword, its part of speech, the sense a writing paper rewards, a pattern, a blanked example, and the paper.',
+    'Forty original cards for formal letters and argument essays. Each card has a headword, its part of speech, the sense a writing paper rewards, a pattern, a blanked example, and the paper.',
   disclaimer:
     'Original writing lexis for HKDSE English Paper 2. Definitions and examples are original. This is not an official or endorsed pack. The wording is a draft for you to confirm.',
   fields: ['headword', 'part of speech', 'sense', 'pattern', 'example', 'paper'],
   recipe: { promptField: 'sense', answerField: 'headword', mode: 'recall' },
-  rows: [
+  cards: [
     entry('advocate', 'verb', 'publicly support a proposal', 'advocate for', 'Several residents ___ for a later bus.'),
     entry('undermine', 'verb', 'weaken something gradually', 'undermine something', 'A vague ending can ___ a careful argument.'),
     entry('address', 'verb', 'deal with a problem directly', 'address a problem', 'The letter should ___ the noise problem.'),

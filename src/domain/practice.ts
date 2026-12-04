@@ -1,3 +1,6 @@
+// Scoring for one response. src/app/deck/[id]/session.tsx records the verdict this returns.
+// Recall and spelling both use checkResponse. spellingMask is only the on-screen hint of how many characters to type.
+
 import type { Recipe, Verdict } from './types';
 
 export type CheckResult =
@@ -19,6 +22,7 @@ export function checkResponse(draft: string, expected: string, recipe: Recipe): 
   if (!draft.trim()) {
     return { ok: false, reason: 'empty' };
   }
+  // Trim and ignore case. Spelling does not add a second, stricter check.
   const matched = draft.trim().toLowerCase() === expected.trim().toLowerCase();
   return { ok: true, verdict: matched ? 'right' : 'wrong', expected };
 }

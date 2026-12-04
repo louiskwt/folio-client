@@ -1,9 +1,12 @@
+// Each tap writes the recipe immediately through saveRecipe.
+// Practice on the deck screen stays disabled while prompt and answer are the same field.
+
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { recipeIsPracticable, type Mode, type Recipe } from '@/domain';
-import { getPieceDetail, saveRecipe } from '@/db/pieces';
+import { getDeckDetail, saveRecipe } from '@/db/decks';
 import { Button } from '@/ui/button';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
@@ -40,7 +43,7 @@ export default function RecipeScreen() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const detail = getPieceDetail(id);
+    const detail = getDeckDetail(id);
     if (!detail) {
       setReady(true);
       return;
@@ -96,7 +99,7 @@ export default function RecipeScreen() {
     return (
       <View style={styles.screen}>
         <View style={styles.listContent}>
-          <Text style={styles.body}>This piece is not on the phone.</Text>
+          <Text style={styles.body}>This deck is not on the phone.</Text>
         </View>
       </View>
     );

@@ -1,5 +1,11 @@
-import { cellsForFields } from './fields';
-import type { Attempt, Piece, PieceParent, Recipe, Verdict } from './types';
+// Serializers. They return strings. src/export/share.ts writes a cache file and opens the share sheet.
+// parseFolioJson reads a Folio file back into a Deck. Version 2 is the current file.
+// Version 1 files (piece, rows, cells, pieceId, rowId) still parse. No route calls the parser yet;
+// import still needs a screen and a writer in src/db/decks.ts.
+
+import { indexCards } from './deck';
+import { valuesForFields } from './fields';
+import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Verdict } from './types';
 
 export type ExportFormat = 'folio' | 'markdown' | 'csv' | 'anki' | 'quizlet';
 
@@ -11,18 +17,23 @@ export type BuiltExport = {
   contents: string;
 };
 
+type FolioCardFile = {
+  id: string;
+  values: Record<string, string>;
+};
+
 type FolioFile = {
   format: 'folio';
-  version: 1;
-  piece: {
+  version: 2;
+  deck: {
     id: string;
     title: string;
     visibility: 'private';
-    parent: PieceParent | null;
+    parent: DeckParent | null;
     fields: string[];
     recipe: Recipe;
     reviewMisses: boolean;
-    rows: { id: string; cells: Record<string, string> }[];
+    cards: FolioCardFile[];
     attempts: Attempt[];
   };
 };
@@ -40,77 +51,189 @@ export function exportBaseName(title: string): string {
     .normalize('NFKD')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug || 'piece';
+  return slug || 'deck';
 }
 
 export function quizletCard(
   fields: readonly string[],
-  cells: Record<string, string>,
+  values: Record<string, string>,
   recipe: Recipe,
 ): { term: string; definition: string } {
   const extras = fields.filter((field) => field !== recipe.promptField && field !== recipe.answerField);
-  const definition = [cells[recipe.answerField] ?? '', ...extras.map((field) => cells[field] ?? '')].join(
+  const definition = [values[recipe.answerField] ?? '', ...extras.map((field) => values[field] ?? '')].join(
     ' — ',
   );
   return {
-    term: cells[recipe.promptField] ?? '',
+    term: values[recipe.promptField] ?? '',
     definition,
   };
 }
 
-export function toFolioJson(piece: Piece): string {
+function orderedCards(deck: Deck): Card[] {
+  const cards: Card[] = [];
+  for (const id of deck.order) {
+    const card = deck.cards.get(id);
+    if (card) {
+      cards.push(card);
+    }
+  }
+  return cards;
+}
+
+export function toFolioJson(deck: Deck): string {
+  const cards: FolioCardFile[] = [];
+  for (const id of deck.order) {
+    const card = deck.cards.get(id);
+    if (!card) {
+      continue;
+    }
+    cards.push({ id: card.id, values: valuesForFields(card.values, deck.fields) });
+  }
   const file: FolioFile = {
     format: 'folio',
-    version: 1,
-    piece: {
-      id: piece.id,
-      title: piece.title,
-      visibility: piece.visibility,
-      parent: piece.parent,
-      fields: piece.fields,
-      recipe: piece.recipe,
-      reviewMisses: piece.reviewMisses,
-      rows: piece.rows.map((row) => ({
-        id: row.id,
-        cells: cellsForFields(row.cells, piece.fields),
-      })),
-      attempts: piece.attempts,
+    version: 2,
+    deck: {
+      id: deck.id,
+      title: deck.title,
+      visibility: deck.visibility,
+      parent: deck.parent,
+      fields: deck.fields,
+      recipe: deck.recipe,
+      reviewMisses: deck.reviewMisses,
+      cards,
+      attempts: deck.attempts,
     },
   };
   return JSON.stringify(file, null, 2);
 }
 
-export function parseFolioJson(source: string): Piece {
-  const data = JSON.parse(source) as Partial<FolioFile>;
-  if (data.format !== 'folio' || data.version !== 1 || !data.piece) {
-    throw new Error('Not a Folio file.');
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function stringRecord(value: unknown): Record<string, string> | null {
+  if (!isRecord(value)) {
+    return null;
   }
-  const piece = data.piece;
-  if (!Array.isArray(piece.fields) || !piece.recipe || !Array.isArray(piece.rows) || !Array.isArray(piece.attempts)) {
-    throw new Error('Not a Folio file.');
-  }
-  if (!MODES.has(piece.recipe.mode)) {
-    throw new Error('Not a Folio file.');
-  }
-  for (const attempt of piece.attempts) {
-    if (!VERDICTS.has(attempt.verdict) || !MODES.has(attempt.mode)) {
-      throw new Error('Not a Folio file.');
+  const values: Record<string, string> = {};
+  for (const [key, cell] of Object.entries(value)) {
+    if (typeof cell !== 'string') {
+      return null;
     }
+    values[key] = cell;
+  }
+  return values;
+}
+
+function readParent(value: unknown): DeckParent | null {
+  if (value === null) {
+    return null;
+  }
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.title !== 'string') {
+    throw new Error('Not a Folio file.');
+  }
+  return { id: value.id, title: value.title };
+}
+
+function readRecipe(value: unknown): Recipe {
+  if (!isRecord(value) || typeof value.promptField !== 'string' || typeof value.answerField !== 'string') {
+    throw new Error('Not a Folio file.');
+  }
+  if (typeof value.mode !== 'string' || !MODES.has(value.mode as Mode)) {
+    throw new Error('Not a Folio file.');
   }
   return {
-    id: piece.id,
-    title: piece.title,
+    promptField: value.promptField,
+    answerField: value.answerField,
+    mode: value.mode as Mode,
+  };
+}
+
+function readAttempt(value: unknown, fallbackDeckId: string): Attempt {
+  if (!isRecord(value)) {
+    throw new Error('Not a Folio file.');
+  }
+  if (typeof value.mode !== 'string' || !MODES.has(value.mode as Mode)) {
+    throw new Error('Not a Folio file.');
+  }
+  if (typeof value.verdict !== 'string' || !VERDICTS.has(value.verdict as Verdict)) {
+    throw new Error('Not a Folio file.');
+  }
+  const deckId = typeof value.deckId === 'string' ? value.deckId : value.pieceId;
+  const cardId = typeof value.cardId === 'string' ? value.cardId : value.rowId;
+  if (
+    typeof value.id !== 'string' ||
+    typeof deckId !== 'string' ||
+    typeof cardId !== 'string' ||
+    typeof value.promptField !== 'string' ||
+    typeof value.answerField !== 'string' ||
+    typeof value.response !== 'string' ||
+    typeof value.createdAt !== 'number'
+  ) {
+    throw new Error('Not a Folio file.');
+  }
+  return {
+    id: value.id,
+    deckId: deckId || fallbackDeckId,
+    cardId,
+    mode: value.mode as Mode,
+    promptField: value.promptField,
+    answerField: value.answerField,
+    response: value.response,
+    verdict: value.verdict as Verdict,
+    createdAt: value.createdAt,
+  };
+}
+
+function readCards(value: unknown, version: 1 | 2): Card[] {
+  if (!Array.isArray(value)) {
+    throw new Error('Not a Folio file.');
+  }
+  const cards: Card[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string') {
+      throw new Error('Not a Folio file.');
+    }
+    const values = stringRecord(version === 1 ? item.cells : item.values);
+    if (!values) {
+      throw new Error('Not a Folio file.');
+    }
+    cards.push({ id: item.id, values });
+  }
+  return cards;
+}
+
+export function parseFolioJson(source: string): Deck {
+  const data = JSON.parse(source) as unknown;
+  if (!isRecord(data) || data.format !== 'folio' || (data.version !== 1 && data.version !== 2)) {
+    throw new Error('Not a Folio file.');
+  }
+  const version = data.version;
+  const body = version === 1 ? data.piece : data.deck;
+  if (!isRecord(body) || typeof body.id !== 'string' || typeof body.title !== 'string') {
+    throw new Error('Not a Folio file.');
+  }
+  if (!Array.isArray(body.fields) || body.fields.some((field) => typeof field !== 'string')) {
+    throw new Error('Not a Folio file.');
+  }
+  if (typeof body.reviewMisses !== 'boolean' || !Array.isArray(body.attempts)) {
+    throw new Error('Not a Folio file.');
+  }
+  const recipe = readRecipe(body.recipe);
+  const cards = readCards(version === 1 ? body.rows : body.cards, version);
+  const attempts = body.attempts.map((attempt) => readAttempt(attempt, body.id as string));
+  const indexed = indexCards(cards);
+  return {
+    id: body.id,
+    title: body.title,
     visibility: 'private',
-    parent: piece.parent,
-    fields: piece.fields,
-    recipe: piece.recipe,
-    reviewMisses: piece.reviewMisses,
-    rows: piece.rows.map((row, index) => ({
-      id: row.id,
-      position: index,
-      cells: row.cells,
-    })),
-    attempts: piece.attempts,
+    parent: readParent(body.parent),
+    fields: body.fields as string[],
+    recipe,
+    reviewMisses: body.reviewMisses,
+    order: indexed.order,
+    cards: indexed.cards,
+    attempts,
     createdAt: 0,
     updatedAt: 0,
   };
@@ -123,52 +246,56 @@ function csvCell(value: string): string {
   return value;
 }
 
-export function toCsv(piece: Piece): string {
-  const header = piece.fields.map(csvCell).join(',');
-  const lines = piece.rows.map((row) =>
-    piece.fields.map((field) => csvCell(row.cells[field] ?? '')).join(','),
-  );
+export function toCsv(deck: Deck): string {
+  const header = deck.fields.map(csvCell).join(',');
+  const lines: string[] = [];
+  for (const card of orderedCards(deck)) {
+    lines.push(deck.fields.map((field) => csvCell(card.values[field] ?? '')).join(','));
+  }
   return [header, ...lines].join('\r\n');
 }
 
-export function toAnki(piece: Piece): string {
-  const columns = piece.fields.join(',');
-  const lines = piece.rows.map((row) =>
-    piece.fields.map((field) => flattenLineCell(row.cells[field] ?? '')).join('\t'),
-  );
-  return [`#separator:Tab`, `#html:false`, `#columns:${columns}`, ...lines].join('\n');
-}
-
-export function toQuizlet(piece: Piece): string {
-  return piece.rows
-    .map((row) => {
-      const card = quizletCard(piece.fields, row.cells, piece.recipe);
-      return `${flattenLineCell(card.term)}\t${flattenLineCell(card.definition)}`;
-    })
-    .join('\n');
-}
-
-export function toMarkdown(piece: Piece): string {
-  const lines = [`# ${piece.title}`, ''];
-  if (piece.parent) {
-    lines.push(`Remix of ${piece.parent.title}.`, '');
+export function toAnki(deck: Deck): string {
+  const columns = deck.fields.join(',');
+  const lines = [`#separator:Tab`, `#html:false`, `#columns:${columns}`];
+  for (const card of orderedCards(deck)) {
+    lines.push(deck.fields.map((field) => flattenLineCell(card.values[field] ?? '')).join('\t'));
   }
-  lines.push(
-    `Recipe: ask ${piece.recipe.promptField}, check ${piece.recipe.answerField}, ${piece.recipe.mode}.`,
-    '',
-  );
-  piece.rows.forEach((row, index) => {
-    const label = row.cells[piece.fields[0] ?? '']?.trim() || `Row ${index + 1}`;
-    lines.push(`## ${label}`, '');
-    for (const field of piece.fields) {
-      lines.push(`**${field}:** ${row.cells[field] ?? ''}`, '');
-    }
-  });
   return lines.join('\n');
 }
 
-export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
-  const base = exportBaseName(piece.title);
+export function toQuizlet(deck: Deck): string {
+  const lines: string[] = [];
+  for (const card of orderedCards(deck)) {
+    const quizlet = quizletCard(deck.fields, card.values, deck.recipe);
+    lines.push(`${flattenLineCell(quizlet.term)}\t${flattenLineCell(quizlet.definition)}`);
+  }
+  return lines.join('\n');
+}
+
+export function toMarkdown(deck: Deck): string {
+  const lines = [`# ${deck.title}`, ''];
+  if (deck.parent) {
+    lines.push(`Remix of ${deck.parent.title}.`, '');
+  }
+  lines.push(
+    `Recipe: ask ${deck.recipe.promptField}, check ${deck.recipe.answerField}, ${deck.recipe.mode}.`,
+    '',
+  );
+  let index = 0;
+  for (const card of orderedCards(deck)) {
+    const label = card.values[deck.fields[0] ?? '']?.trim() || `Card ${index + 1}`;
+    lines.push(`## ${label}`, '');
+    for (const field of deck.fields) {
+      lines.push(`**${field}:** ${card.values[field] ?? ''}`, '');
+    }
+    index += 1;
+  }
+  return lines.join('\n');
+}
+
+export function buildExport(deck: Deck, format: ExportFormat): BuiltExport {
+  const base = exportBaseName(deck.title);
   switch (format) {
     case 'folio':
       return {
@@ -176,7 +303,7 @@ export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
         filename: `${base}.folio.json`,
         mimeType: 'application/json',
         uti: 'public.json',
-        contents: toFolioJson(piece),
+        contents: toFolioJson(deck),
       };
     case 'markdown':
       return {
@@ -184,7 +311,7 @@ export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
         filename: `${base}.md`,
         mimeType: 'text/markdown',
         uti: 'net.daringfireball.markdown',
-        contents: toMarkdown(piece),
+        contents: toMarkdown(deck),
       };
     case 'csv':
       return {
@@ -192,7 +319,7 @@ export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
         filename: `${base}.csv`,
         mimeType: 'text/csv',
         uti: 'public.comma-separated-values-text',
-        contents: toCsv(piece),
+        contents: toCsv(deck),
       };
     case 'anki':
       return {
@@ -200,7 +327,7 @@ export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
         filename: `${base}.anki.txt`,
         mimeType: 'text/plain',
         uti: 'public.plain-text',
-        contents: toAnki(piece),
+        contents: toAnki(deck),
       };
     case 'quizlet':
       return {
@@ -208,7 +335,7 @@ export function buildExport(piece: Piece, format: ExportFormat): BuiltExport {
         filename: `${base}.quizlet.txt`,
         mimeType: 'text/plain',
         uti: 'public.plain-text',
-        contents: toQuizlet(piece),
+        contents: toQuizlet(deck),
       };
   }
 }

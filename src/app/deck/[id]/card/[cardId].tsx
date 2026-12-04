@@ -1,71 +1,74 @@
+// cardId "new" inserts. Any other id updates that card.
+// Saved values contain exactly the deck's current fields; see valuesForFields and saveCard.
+
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { cellsForFields } from '@/domain';
-import { deleteRow, getPieceDetail, getRow, saveRow } from '@/db/pieces';
+import { valuesForFields } from '@/domain';
+import { deleteCard, getCard, getDeckDetail, saveCard } from '@/db/decks';
 import { Button } from '@/ui/button';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, usePalette } from '@/ui/theme';
 
-export default function RowScreen() {
+export default function CardScreen() {
   const styles = useAppStyles();
   const palette = usePalette();
-  const params = useLocalSearchParams<{ id: string; rowId: string }>();
+  const params = useLocalSearchParams<{ id: string; cardId: string }>();
   const id = routeParam(params.id);
-  const rowId = routeParam(params.rowId);
-  const isNew = rowId === 'new';
+  const cardId = routeParam(params.cardId);
+  const isNew = cardId === 'new';
   const [fields, setFields] = useState<string[]>([]);
-  const [cells, setCells] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    const detail = getPieceDetail(id);
+    const detail = getDeckDetail(id);
     if (!detail) {
       setMissing(true);
       return;
     }
     setFields(detail.fields);
     if (isNew) {
-      setCells(cellsForFields({}, detail.fields));
+      setValues(valuesForFields({}, detail.fields));
       return;
     }
-    const row = getRow(rowId);
-    if (!row) {
+    const card = getCard(cardId);
+    if (!card) {
       setMissing(true);
       return;
     }
-    setCells(cellsForFields(row.cells, detail.fields));
-  }, [id, isNew, rowId]);
+    setValues(valuesForFields(card.values, detail.fields));
+  }, [cardId, id, isNew]);
 
-  const setCell = useCallback((field: string, value: string) => {
-    setCells((current) => ({ ...current, [field]: value }));
+  const setValue = useCallback((field: string, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
   }, []);
 
   const save = useCallback(() => {
-    saveRow(id, rowId, cells);
+    saveCard(id, cardId, values);
     router.back();
-  }, [cells, id, rowId]);
+  }, [cardId, id, values]);
 
   const confirmDelete = useCallback(() => {
-    Alert.alert('Delete this row?', 'Attempts on this row are removed with it.', [
+    Alert.alert('Delete this card?', 'Attempts on this card are removed with it.', [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          deleteRow(id, rowId);
+          deleteCard(id, cardId);
           router.back();
         },
       },
     ]);
-  }, [id, rowId]);
+  }, [cardId, id]);
 
   if (missing) {
     return (
       <View style={styles.screen}>
         <View style={styles.listContent}>
-          <Text style={styles.body}>This row is not on the phone.</Text>
+          <Text style={styles.body}>This card is not on the phone.</Text>
         </View>
       </View>
     );
@@ -82,8 +85,8 @@ export default function RowScreen() {
         <View key={field} style={styles.stack}>
           <Text style={styles.label}>{field}</Text>
           <TextInput
-            value={cells[field] ?? ''}
-            onChangeText={(value) => setCell(field, value)}
+            value={values[field] ?? ''}
+            onChangeText={(value) => setValue(field, value)}
             style={field === 'example' ? styles.inputMultiline : styles.input}
             multiline={field === 'example'}
             placeholder={field}
@@ -91,8 +94,8 @@ export default function RowScreen() {
           />
         </View>
       ))}
-      <Button label="Save row" kind="primary" onPress={save} styles={styles} />
-      {isNew ? null : <Button label="Delete row" kind="danger" onPress={confirmDelete} styles={styles} />}
+      <Button label="Save card" kind="primary" onPress={save} styles={styles} />
+      {isNew ? null : <Button label="Delete card" kind="danger" onPress={confirmDelete} styles={styles} />}
     </ScrollView>
   );
 }
