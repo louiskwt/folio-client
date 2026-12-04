@@ -41,3 +41,21 @@ example
 # generated native folders
 /ios
 /android
+
+# AI related folders
+.langchain/
+.deepseek/
+.openai/
+.anthropic/
+.gemini/
+.google/
+.microsoft/
+.amazon/
+.ibm/
+.oracle/
+.baidu/
+.cursor/
+.groq/
+.huggingface/
+.mistral/
+.mistral/
