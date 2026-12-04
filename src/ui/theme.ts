@@ -1,3 +1,5 @@
+// Light and dark stylesheets, built once. Screens take useAppStyles() and pass that object into Button and list rows.
+
 import { Platform, StyleSheet, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
 
 type Palette = {

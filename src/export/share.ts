@@ -1,3 +1,6 @@
+// File I/O for export. buildExport in src/domain/export.ts has already chosen the filename and the contents.
+// The file is written under the cache directory and handed to the system share sheet.
+
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 

@@ -1,3 +1,5 @@
+// Styles come in as a prop so this stays a plain component and list rows can memoize around it.
+
 import { memo, useCallback } from 'react';
 import { Pressable, Text } from 'react-native';
 
