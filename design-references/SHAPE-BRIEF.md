@@ -49,12 +49,11 @@ Learner opens Folio to scan **their private decks** and get into create, edit, o
 
 ## 6. Interaction and layout
 
-- **Home:** Header (identity/settings light), search + add, optional filters later, **2-column staggered tiles**, floating tab bar above home indicator.
-- **Tile:** Tap opens deck. **Rectangular portrait** tiles (taller than wide; modest radius, not squircles). Cover fills tile; else large centered title. Meta (card count / remix) secondary, not cluttering the first glance.
-- **Setup:** Three required areas before freestyle edit: (1) deck name, (2) public/private radio, (3) optional cover. Persistent **preview** of Home tile. Confirm continues into freestyle edit (or deck hub).
-- **Card edit:** Full-screen **notes-page** feel — plain editable title/body on the canvas, **no card chrome while editing**. Insert actions (**text field**, **new line**, formatting) live in a **bottom toolbar**. **Preview** (before save) shows the flippable card front/back; flip belongs to preview, not the notes canvas.
-- **Nav:** Floating pill — **Home** (private library) · **Search** · **Settings**.
-- **Setup and card editing:** full **screens** (not sheets), same stack pattern.
+- **Home:** Header is **Folio + add only** (no search field). **2-column staggered tiles**. Search lives in the tab bar only.
+- **Tile:** Tap opens deck. **Rectangular portrait** tiles (taller than wide; modest radius). Cover fills tile; else large centered title. Meta secondary.
+- **Setup:** Name, public/private radio, optional cover + live Home-tile preview. Full screen.
+- **Card edit:** Notes-page canvas, no card chrome; bottom toolbar (text field, new line, face Front/Back). **Preview** shows a **tall 3:4** flippable card; flip via **tap card** (subtle “Tap to flip” hint) or toolbar face control — **no Flip button**.
+- **Nav:** Floating pill — **Home** · **Search** · **Settings**.
 
 ## 7. Constraints and open decisions
 

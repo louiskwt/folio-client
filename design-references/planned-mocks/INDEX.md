@@ -18,6 +18,8 @@ Confirmed brief comps for Folio redesign. Feature behavior (tap routes, persiste
 
 Pinned structure: owner Pinterest Saved layout + Folio deck vocabulary. Incumbent dark palette (`#000` / surface `#16181c` / slate accents) and Bricolage-like geometric sans.
 
-**Tile shape:** deck tiles are **rectangular portrait** (taller than wide), modest corner radius — not near-square squircles (owner review on #5).
+**Tile shape:** deck tiles are **rectangular portrait** (taller than wide), modest corner radius — not near-square squircles.
 
-**Card edit:** notes-page canvas; insert actions live in a **bottom toolbar**; show the flippable card only in **Preview** before save.
+**Home chrome:** Folio + add only; **Search is tab-only** (no header search).
+
+**Card edit:** notes-page canvas; insert + Front/Back in a **bottom toolbar**; tall 3:4 card only in **Preview**; flip by **tap** (subtle hint), not a Flip button.

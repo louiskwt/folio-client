@@ -43,7 +43,9 @@ Confirmed product direction (UI and planning must assume these are real):
 Confirmed navigation and chrome:
 
 - Floating bottom nav: **Home** (private library), **Search**, **Settings**.
+- Home header: **Folio + add** only — Search is **tab-only** (no duplicate header search).
 - Blank-deck setup and card editing are **full screens** (not sheets).
+- Card preview uses a tall portrait flip card; flip is **tap / subtle control**, not a Flip button.
 
 Workflow preference (owner):
 
