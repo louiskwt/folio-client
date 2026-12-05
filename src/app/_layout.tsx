@@ -11,10 +11,10 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { getDatabase } from '@/db/client';
+import { prepareDatabase } from '@/db/client';
 import { fonts, useStackScreenOptions } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -28,17 +28,24 @@ export default function RootLayout() {
     [fonts.bold]: BricolageGrotesque_700Bold,
   });
   const fontsReady = fontsLoaded || fontError != null;
+  const [databaseReady, setDatabaseReady] = useState(false);
 
   useEffect(() => {
     if (!fontsReady) return;
-    try {
-      getDatabase();
-    } finally {
-      SplashScreen.hideAsync();
-    }
+    let cancelled = false;
+    prepareDatabase()
+      .then(() => {
+        if (!cancelled) setDatabaseReady(true);
+      })
+      .finally(() => {
+        if (!cancelled) SplashScreen.hideAsync();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [fontsReady]);
 
-  if (!fontsReady) return null;
+  if (!fontsReady || !databaseReady) return null;
 
   return (
     <>

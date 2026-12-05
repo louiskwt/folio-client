@@ -1,4 +1,5 @@
-// Single connection to folio.db. getDatabase() opens it on first use; the root layout calls that before hiding the splash.
+// Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
+// getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
 // user_version starts at 0. A new file is created at version 2 (decks and cards).
 // A version 1 file (pieces and rows) is renamed in place. After version 2, migrate() returns,
@@ -6,7 +7,8 @@
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
 
-import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS decks (
@@ -69,6 +71,27 @@ CREATE INDEX IF NOT EXISTS attempts_card_created ON attempts (card_id, created_a
 `;
 
 let database: SQLiteDatabase | null = null;
+let opening: Promise<SQLiteDatabase> | null = null;
+
+// The web worker is not ready on the first turn, and openDatabaseSync throws until it is.
+// Screens keep calling getDatabase() synchronously. This opens once, on web through the async
+// API the worker can finish, and later sync reads use that same connection.
+export function prepareDatabase(): Promise<SQLiteDatabase> {
+  if (database) return Promise.resolve(database);
+  if (!opening) {
+    opening = openAndMigrate().finally(() => {
+      opening = null;
+    });
+  }
+  return opening;
+}
+
+async function openAndMigrate(): Promise<SQLiteDatabase> {
+  const db = Platform.OS === 'web' ? await openDatabaseAsync('folio.db') : openDatabaseSync('folio.db');
+  migrate(db);
+  database = db;
+  return db;
+}
 
 function migrate(db: SQLiteDatabase) {
   db.execSync('PRAGMA foreign_keys = ON;');
