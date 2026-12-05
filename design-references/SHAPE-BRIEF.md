@@ -50,7 +50,7 @@ Learner opens Folio to scan **their private decks** and get into create, edit, o
 ## 6. Interaction and layout
 
 - **Home:** Header (identity/settings light), search + add, optional filters later, **2-column staggered tiles**, floating tab bar above home indicator.
-- **Tile:** Tap opens deck. Cover fills tile; else large centered title. Meta (card count / remix) secondary, not cluttering the first glance.
+- **Tile:** Tap opens deck. **Rectangular portrait** tiles (taller than wide; modest radius, not squircles). Cover fills tile; else large centered title. Meta (card count / remix) secondary, not cluttering the first glance.
 - **Setup:** Three required areas before freestyle edit: (1) deck name, (2) public/private radio, (3) optional cover. Persistent **preview** of Home tile. Confirm continues into freestyle edit (or deck hub).
 - **Edit:** More whitespace than current editor; primary canvas for cards; **row to insert text/editing field** for card content; **flip** control between faces. Avoid packing fields/recipe/export into the first viewport.
 - **Nav:** Floating pill — **Home** (private library) · **Search** · **Settings**.

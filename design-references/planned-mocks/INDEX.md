@@ -17,3 +17,5 @@ Confirmed brief comps for Folio redesign. Feature behavior (tap routes, persiste
 `tokens-sheet` deferred until implementation locks spacing numbers.
 
 Pinned structure: owner Pinterest Saved layout + Folio deck vocabulary. Incumbent dark palette (`#000` / surface `#16181c` / slate accents) and Bricolage-like geometric sans.
+
+**Tile shape:** deck tiles are **rectangular portrait** (taller than wide), modest corner radius — not near-square squircles (owner review on #5).
