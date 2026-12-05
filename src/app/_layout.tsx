@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { prepareDatabase } from '@/db/client';
 import { fonts, useStackScreenOptions } from '@/ui/theme';
@@ -47,7 +48,7 @@ export default function RootLayout() {
   if (!fontsReady || !databaseReady) return null;
 
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={screenOptions}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -55,6 +56,6 @@ export default function RootLayout() {
         <Stack.Screen name="deck/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

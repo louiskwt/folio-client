@@ -1,8 +1,8 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
-// user_version starts at 0. A new file is created at version 3 (decks, cards, cover_uri).
-// A version 1 file (pieces and rows) is renamed in place. Version 2 gains cover_uri in place.
+// user_version starts at 0. A new file is created at version 4 (decks, cards, cover_uri, profile).
+// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile.
 // Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
@@ -55,6 +55,13 @@ CREATE TABLE IF NOT EXISTS attempts (
 );
 
 CREATE INDEX IF NOT EXISTS attempts_card_created ON attempts (card_id, created_at);
+
+CREATE TABLE IF NOT EXISTS profile (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  name TEXT NOT NULL,
+  avatar_uri TEXT,
+  streak_days INTEGER
+);
 `;
 
 const MIGRATION_V2 = `
@@ -100,7 +107,10 @@ function migrate(db: SQLiteDatabase) {
   const version = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   if (version < 1) {
     db.execSync(SCHEMA);
-    db.execSync('PRAGMA user_version = 3;');
+    db.execSync(
+      `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
+    );
+    db.execSync('PRAGMA user_version = 4;');
     return;
   }
   if (version < 2) {
@@ -110,6 +120,20 @@ function migrate(db: SQLiteDatabase) {
   if (version < 3) {
     db.execSync('ALTER TABLE decks ADD COLUMN cover_uri TEXT;');
     db.execSync('PRAGMA user_version = 3;');
+  }
+  if (version < 4) {
+    db.execSync(`
+CREATE TABLE IF NOT EXISTS profile (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  name TEXT NOT NULL,
+  avatar_uri TEXT,
+  streak_days INTEGER
+);
+`);
+    db.execSync(
+      `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
+    );
+    db.execSync('PRAGMA user_version = 4;');
   }
 }
 

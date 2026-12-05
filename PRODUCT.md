@@ -54,13 +54,14 @@ Workflow preference (owner):
 
 Confirmed discovery + Home identity:
 
-- **Search** is empty **discovery** for now: search field + **seed chips only** (no private-deck list).
+- **Search** is empty **discovery** for now: search field + **seed chips only** (no private-deck list). Guide chip labels (Writing / Vocab / Math / HKDSE); only live seeds open remix.
 - **Home** includes a light **profile strip** (avatar, name, streak, subtle **decks created** count under streak) above the private shelf.
+- **Settings** edits local profile **name** and **avatar** (device-only).
 
 Confirmed card structure UX:
 
 - Deck hub **Fields** = **A + B**: collapsed summary by default; expand **inline** with **Front | Back** tabs.
-- Slots show existing fields mapped through the recipe (Front → prompt, Back → answer); type chip **Text** for now; reorder via chevrons; richer types / true drag later.
+- Per face, the recipe field is the locked **heading** (bold card identifier): renamable, not movable/removable. Extra fields (hints, cues, …) can be added on Front or Back; they are renamable, removable, drag-reorderable, and appear under the heading on both faces. Type chip **Text** for now.
 - Mock reference: `design-references/mock-options/fields/A-collapsed.jpg`, `B-inline-*.jpg`.
 
 Open / deferred:

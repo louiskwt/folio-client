@@ -46,7 +46,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Folio uses your photos for optional deck cover images."
+          "photosPermission": "Folio uses your photos for optional deck covers and your profile picture."
         }
       ]
     ],

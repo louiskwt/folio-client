@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { listDecks, type DeckSummary } from '@/db/decks';
+import { getProfile, type Profile } from '@/db/profile';
 import { Button } from '@/ui/button';
 import { DeckTile } from '@/ui/deck-tile';
 import { HomeProfile } from '@/ui/home-profile';
@@ -49,10 +50,12 @@ export default function HomeScreen() {
   const styles = useAppStyles();
   const insets = useSafeAreaInsets();
   const [decks, setDecks] = useState<DeckSummary[]>([]);
+  const [profile, setProfile] = useState<Profile>(() => getProfile());
   const [listWidth, setListWidth] = useState(0);
 
   const refresh = useCallback(() => {
     setDecks(listDecks());
+    setProfile(getProfile());
   }, []);
 
   useFocusEffect(refresh);
@@ -90,7 +93,7 @@ export default function HomeScreen() {
         <Text style={styles.brandTitle}>Folio</Text>
         <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
       </View>
-      <HomeProfile deckCount={decks.length} styles={styles} />
+      <HomeProfile profile={profile} deckCount={decks.length} styles={styles} />
       {decks.length === 0 ? (
         empty
       ) : (

@@ -19,5 +19,5 @@ Shared rules:
 
 | File | Intent |
 | --- | --- |
-| `guides/search-discovery-empty.jpg` | Empty discovery + seed chips only |
-| `guides/home-with-profile.jpg` | Profile strip above private masonry; subtle decks-created line under streak |
+| `guides/search-discovery-empty.jpg` | Empty discovery + seed chips only (shipped on Search tab) |
+| `guides/home-with-profile.jpg` | Profile strip above private masonry; Settings edits name/avatar |
