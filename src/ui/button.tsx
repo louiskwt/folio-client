@@ -30,6 +30,8 @@ export const Button = memo(function Button({
 
   const buttonStyle =
     kind === 'primary' ? styles.primaryButton : kind === 'danger' ? styles.dangerButton : styles.secondaryButton;
+  const pressedStyle =
+    kind === 'primary' ? styles.primaryPressed : kind === 'danger' ? styles.dangerPressed : styles.secondaryPressed;
   const textStyle =
     kind === 'primary'
       ? styles.primaryButtonText
@@ -43,7 +45,7 @@ export const Button = memo(function Button({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={handlePress}
-      style={({ pressed }) => [buttonStyle, pressed && !disabled ? styles.pressed : undefined, disabled ? styles.disabled : undefined]}
+      style={({ pressed }) => [buttonStyle, pressed && !disabled ? pressedStyle : undefined, disabled ? styles.disabled : undefined]}
     >
       <Text style={textStyle}>{label}</Text>
     </Pressable>

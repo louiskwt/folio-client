@@ -1,55 +1,76 @@
 // Light and dark stylesheets, built once. Screens take useAppStyles() and pass that object into Button and list rows.
+// Colors match folio-site. Text styles name a loaded Bricolage file, because a custom family ignores fontWeight.
 
 import { Platform, StyleSheet, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
+
+export const fonts = {
+  regular: 'BricolageGrotesque_400Regular',
+  semibold: 'BricolageGrotesque_600SemiBold',
+  bold: 'BricolageGrotesque_700Bold',
+} as const;
 
 type Palette = {
   background: string;
   surface: string;
+  surfacePressed: string;
   text: string;
   secondary: string;
   border: string;
   accent: string;
+  accentPressed: string;
   accentText: string;
   danger: string;
   good: string;
 };
 
 const light: Palette = {
-  background: '#f6f4ef',
-  surface: '#fffdf8',
-  text: '#1c1b19',
-  secondary: '#5f5a52',
-  border: '#e4ddd0',
-  accent: '#1e4f3c',
-  accentText: '#f6f4ef',
-  danger: '#8d2f2f',
-  good: '#1d6b43',
+  background: '#f7f7f5',
+  surface: '#ffffff',
+  surfacePressed: '#f0f0ee',
+  text: '#0f0f0f',
+  secondary: '#536471',
+  border: '#e7e7e5',
+  accent: '#334155',
+  accentPressed: '#0f172a',
+  accentText: '#f7f7f5',
+  danger: '#9b2c2c',
+  good: '#1a6b45',
 };
 
 const dark: Palette = {
-  background: '#141412',
-  surface: '#22211d',
-  text: '#f4f1ea',
-  secondary: '#b7b1a6',
-  border: '#3a3832',
-  accent: '#8fbfa4',
-  accentText: '#14241c',
-  danger: '#f0a8a2',
-  good: '#9dcea8',
+  background: '#000000',
+  surface: '#16181c',
+  surfacePressed: '#222529',
+  text: '#e7e9ea',
+  secondary: '#8b98a5',
+  border: '#2f3336',
+  accent: '#cbd5e1',
+  accentPressed: '#f8fafc',
+  accentText: '#0f0f0f',
+  danger: '#ffb4ab',
+  good: '#8ed4a8',
 };
+
+const radius = 4;
 
 function createStyles(colors: Palette) {
   const button: ViewStyle = {
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: radius,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
   };
   const buttonText: TextStyle = {
+    fontFamily: fonts.semibold,
     fontSize: 16,
-    fontWeight: '600',
+  };
+  const text: TextStyle = {
+    fontFamily: fonts.regular,
+  };
+  const label: TextStyle = {
+    fontFamily: fonts.semibold,
   };
   return StyleSheet.create({
     screen: {
@@ -58,6 +79,8 @@ function createStyles(colors: Palette) {
     },
     header: {
       backgroundColor: colors.background,
+      borderBottomColor: colors.border,
+      borderBottomWidth: 1,
     },
     headerTint: {
       color: colors.text,
@@ -82,16 +105,19 @@ function createStyles(colors: Palette) {
       marginBottom: 16,
     },
     body: {
+      ...text,
       color: colors.text,
       fontSize: 16,
       lineHeight: 22,
     },
     meta: {
+      ...text,
       color: colors.secondary,
       fontSize: 13,
       lineHeight: 18,
     },
     empty: {
+      ...text,
       color: colors.secondary,
       fontSize: 16,
       lineHeight: 22,
@@ -100,29 +126,30 @@ function createStyles(colors: Palette) {
     row: {
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius,
+      borderWidth: 1,
       marginBottom: 8,
       paddingHorizontal: 16,
       paddingVertical: 14,
       gap: 4,
     },
     rowPressed: {
-      backgroundColor: colors.border,
+      backgroundColor: colors.surfacePressed,
       borderColor: colors.border,
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius,
+      borderWidth: 1,
       marginBottom: 8,
       paddingHorizontal: 16,
       paddingVertical: 14,
       gap: 4,
     },
     rowTitle: {
+      ...label,
       color: colors.text,
       fontSize: 16,
-      fontWeight: '600',
     },
     rowMeta: {
+      ...text,
       color: colors.secondary,
       fontSize: 13,
     },
@@ -138,7 +165,7 @@ function createStyles(colors: Palette) {
       ...button,
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
     },
     secondaryButtonText: {
       ...buttonText,
@@ -148,14 +175,23 @@ function createStyles(colors: Palette) {
       ...button,
       backgroundColor: colors.surface,
       borderColor: colors.danger,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
     },
     dangerButtonText: {
       ...buttonText,
       color: colors.danger,
     },
+    primaryPressed: {
+      backgroundColor: colors.accentPressed,
+    },
+    secondaryPressed: {
+      borderColor: colors.accent,
+    },
+    dangerPressed: {
+      backgroundColor: colors.surfacePressed,
+    },
     pressed: {
-      opacity: 0.7,
+      backgroundColor: colors.surfacePressed,
     },
     disabled: {
       opacity: 0.4,
@@ -169,14 +205,15 @@ function createStyles(colors: Palette) {
       alignItems: 'center',
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: 10,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius,
+      borderWidth: 1,
       flexDirection: 'row',
       gap: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
     fieldName: {
+      ...label,
       color: colors.text,
       flex: 1,
       fontSize: 16,
@@ -186,25 +223,26 @@ function createStyles(colors: Palette) {
       paddingVertical: 6,
     },
     smallText: {
+      ...label,
       color: colors.accent,
       fontSize: 14,
-      fontWeight: '600',
     },
     smallTextDisabled: {
+      ...label,
       color: colors.secondary,
       fontSize: 14,
-      fontWeight: '600',
     },
     dangerText: {
+      ...label,
       color: colors.danger,
       fontSize: 14,
-      fontWeight: '600',
     },
     input: {
+      ...text,
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: 10,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius,
+      borderWidth: 1,
       color: colors.text,
       fontSize: 16,
       minHeight: 44,
@@ -212,10 +250,11 @@ function createStyles(colors: Palette) {
       paddingVertical: 10,
     },
     inputMultiline: {
+      ...text,
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: 10,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radius,
+      borderWidth: 1,
       color: colors.text,
       fontSize: 16,
       minHeight: 96,
@@ -224,27 +263,31 @@ function createStyles(colors: Palette) {
       textAlignVertical: 'top',
     },
     label: {
+      ...label,
       color: colors.secondary,
       fontSize: 13,
-      fontWeight: '600',
     },
     prompt: {
+      fontFamily: fonts.bold,
       color: colors.text,
       fontSize: 22,
-      fontWeight: '600',
+      letterSpacing: -0.6,
       lineHeight: 28,
     },
     mask: {
+      ...text,
       color: colors.secondary,
       fontSize: 20,
       letterSpacing: 2,
     },
     feedbackGood: {
+      ...text,
       color: colors.good,
       fontSize: 16,
       lineHeight: 22,
     },
     feedbackBad: {
+      ...text,
       color: colors.danger,
       fontSize: 16,
       lineHeight: 22,
@@ -266,6 +309,7 @@ function createStyles(colors: Palette) {
       borderWidth: 1,
     },
     error: {
+      ...text,
       color: colors.danger,
       fontSize: 14,
     },
@@ -291,8 +335,19 @@ export function useStackScreenOptions() {
   const styles = useAppStyles();
   return {
     headerShadowVisible: false,
-    headerStyle: { backgroundColor: styles.header.backgroundColor },
+    headerStyle: {
+      backgroundColor: styles.header.backgroundColor,
+      borderBottomColor: styles.header.borderBottomColor,
+      borderBottomWidth: styles.header.borderBottomWidth,
+    },
     headerTintColor: styles.headerTint.color,
+    headerTitleStyle: {
+      fontFamily: fonts.bold,
+      letterSpacing: -0.5,
+    },
+    headerBackTitleStyle: {
+      fontFamily: fonts.regular,
+    },
     contentStyle: { backgroundColor: styles.screen.backgroundColor },
   };
 }
