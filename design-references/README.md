@@ -25,6 +25,12 @@ Comps land under `planned-mocks/` (names stable for handoff). UI work is **comp-
 
 See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
 
+### Pass 2 (discovery + fields)
+9. `search-discovery-empty.jpg` — Pinterest-like discovery chrome; empty masonry; seed chips only
+10. `home-with-profile.jpg` — profile strip above private shelf; no settings FAB
+11. `deck-fields-collapsed.jpg` — deck hub with Fields summary collapsed
+12. `deck-fields-front-tab.jpg` — Fields expanded, Front | Back tabs, text slots
+
 ## Do not invent yet
 
 - Public discovery feed layout (promised soon; Home stays private library)

@@ -66,5 +66,8 @@ Learner opens Folio to scan **their private decks** and get into create, edit, o
 1. Third tab = **Settings**.
 2. Deck setup and card editing = **full screens**.
 3. Workflow: UI → **comp-first**; feature/interaction logic → **code-first**.
+4. **Search** = empty discovery + **seed chips only** (no my-decks list).
+5. **Home** = profile strip (avatar, name, streak) above private masonry.
+6. **Fields** on deck hub = collapsed by default; expand to **Front | Back** tabs with reorderable text slots (richer types later).
 
-**Next:** produce the `planned-mocks/` set in `design-references/README.md` (pinned structure; no world re-roll).
+**Next comps:** `search-discovery-empty`, `home-with-profile`, `deck-fields-collapsed`, `deck-fields-front-tab`.

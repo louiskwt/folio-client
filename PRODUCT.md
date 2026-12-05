@@ -52,11 +52,21 @@ Workflow preference (owner):
 - **UI appearance** (screens, layout, visual polish) is **comp-first**.
 - **Feature behavior** (e.g. what happens when a card/tile is tapped, practice rules, persistence) is **code-first**.
 
+Confirmed discovery + Home identity:
+
+- **Search** is an empty **discovery** surface for now: search field + **seed chips only** (no private-deck list). Masonry of public decks comes later when there is content to show.
+- **Home** includes a light **profile strip** above the private shelf (avatar, name, streak).
+
+Confirmed card structure UX:
+
+- Deck hub **Fields** is a **collapsed section** by default (summary only). Expanded: **Front | Back** tabs, reorderable slots (drag later; type = text/font for now; richer types later).
+- Default practice still maps Front primary ↔ Back primary via the recipe; custom slots stay an advanced path under that chrome.
+
 Open / deferred:
 
 - Where cover images are stored and how public decks sync.
-- Whether practice/export chrome changes in this redesign pass.
-- Search tab contents beyond finding decks/seeds.
+- Public discovery masonry population beyond seeds.
+- Field types beyond plain text.
 
 ## Brand Commitments
 
