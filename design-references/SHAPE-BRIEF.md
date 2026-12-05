@@ -1,6 +1,6 @@
 # Shape brief — Folio Home + deck create/edit
 
-Status: awaiting owner confirmation. Not a direction contract; no implementation yet.
+Status: **confirmed** (2026-03-05 owner). Not a direction contract; comps next.
 
 ## 1. Job and audience
 
@@ -49,20 +49,22 @@ Learner opens Folio to scan **their private decks** and get into create, edit, o
 
 ## 6. Interaction and layout
 
-- **Home:** Header (identity/settings light), search + add, optional filters later, **2-column staggered tiles**, floating tab bar above home indicator.
-- **Tile:** Tap opens deck. Cover fills tile; else large centered title. Meta (card count / remix) secondary, not cluttering the first glance.
-- **Setup:** Three required areas before freestyle edit: (1) deck name, (2) public/private radio, (3) optional cover. Persistent **preview** of Home tile. Confirm continues into freestyle edit (or deck hub).
-- **Edit:** More whitespace than current editor; primary canvas for cards; **row to insert text/editing field** for card content; **flip** control between faces. Avoid packing fields/recipe/export into the first viewport.
-- **Nav:** Floating pill; Home = private library. Search and third tab mapping **open** (proposal: Search = find/seeds; third = account/settings). Prefer system tab semantics where they don’t fight the pinned floating-pill reference.
+- **Home:** Header is **Folio + add only** (no search field). **2-column staggered tiles**. Search lives in the tab bar only.
+- **Tile:** Tap opens deck. **Rectangular portrait** tiles (taller than wide; modest radius). Cover fills tile; else large centered title. Meta secondary.
+- **Setup:** Name, public/private radio, optional cover + live Home-tile preview. Full screen.
+- **Card edit:** Notes-page canvas, no card chrome; bottom toolbar (text field, new line, face Front/Back). **Preview** shows a **tall 3:4** flippable card; flip via **tap card** (subtle “Tap to flip” hint) or toolbar face control — **no Flip button**.
+- **Nav:** Floating pill — **Home** · **Search** · **Settings**.
 
 ## 7. Constraints and open decisions
 
-**Constraints:** Expo React Native (iOS design authority; Android shares for now); portrait; offline beta honesty; keep `deck` terminology; Bricolage + folio-site palette are incumbent until new-work replaces/expands; 44pt targets; safe areas; don’t break edge-swipe back on stacks.
+**Constraints:** Expo React Native (iOS design authority; Android shares for now); portrait; offline beta honesty; keep `deck` terminology; Bricolage + folio-site palette are incumbent until DESIGN.md is rewritten from shipped comps; 44pt targets; safe areas; don’t break edge-swipe back on stacks.
 
 **Builder must not invent:** Public feed as Home; “collection” wording; a locked card schema; fake network sync; Pinterest logos/colors as Folio brand.
 
-**Open decisions for confirmation:**
+**Confirmed:**
 
-1. Bottom-nav third item: profile/settings vs “Saved”-style alias of library?
-2. Setup as full screen vs sheet?
-3. After confirming this brief: run new-work world/surface concepts, then produce the `planned-mocks/` set in `design-references/README.md`.
+1. Third tab = **Settings**.
+2. Deck setup and card editing = **full screens**.
+3. Workflow: UI → **comp-first**; feature/interaction logic → **code-first**.
+
+**Next:** produce the `planned-mocks/` set in `design-references/README.md` (pinned structure; no world re-roll).
