@@ -1,49 +1,56 @@
-// Light Home identity strip: avatar, name, streak, decks created. Profile values are placeholders until Settings owns them.
+// Light Home identity strip: avatar, name, streak, decks created. Values come from the local profile row.
 
+import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Text, View } from 'react-native';
 
+import type { Profile } from '@/db/profile';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
-/** Local stand-in until a profile screen writes real values. */
-export const HOME_PROFILE = {
-  name: 'Ka Wing',
-  initial: 'K',
-  /** Null = show a quiet placeholder; wire to practice days later. */
-  streakDays: 3 as number | null,
-} as const;
-
 type HomeProfileProps = {
+  profile: Profile;
   deckCount: number;
   styles?: AppStyles;
 };
 
-export const HomeProfile = memo(function HomeProfile({ deckCount, styles: stylesProp }: HomeProfileProps) {
+function initialFor(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed[0]!.toUpperCase() : '?';
+}
+
+export const HomeProfile = memo(function HomeProfile({
+  profile,
+  deckCount,
+  styles: stylesProp,
+}: HomeProfileProps) {
   const themeStyles = useAppStyles();
   const styles = stylesProp ?? themeStyles;
   const palette = usePalette();
   const streakLabel =
-    HOME_PROFILE.streakDays == null
-      ? 'Streak soon'
-      : `${HOME_PROFILE.streakDays}-day streak`;
+    profile.streakDays == null ? 'Streak soon' : `${profile.streakDays}-day streak`;
   const decksLabel = `${deckCount} ${deckCount === 1 ? 'deck' : 'decks'}`;
+  const initial = useMemo(() => initialFor(profile.name), [profile.name]);
 
   return (
     <View style={styles.homeProfile}>
       <View style={styles.homeAvatar}>
-        <Text style={styles.homeAvatarText}>{HOME_PROFILE.initial}</Text>
+        {profile.avatarUri ? (
+          <Image source={{ uri: profile.avatarUri }} style={styles.homeAvatarImage} contentFit="cover" />
+        ) : (
+          <Text style={styles.homeAvatarText}>{initial}</Text>
+        )}
       </View>
       <View style={styles.homeProfileCopy}>
         <View style={styles.homeProfileTopRow}>
           <Text style={styles.homeProfileName} numberOfLines={1}>
-            {HOME_PROFILE.name}
+            {profile.name}
           </Text>
           <View style={styles.homeStreak}>
             <SymbolView
               name={'flame.fill' as 'plus'}
               size={12}
-              tintColor={palette.secondary}
+              tintColor={palette.tabActive}
               fallback={<Text style={styles.homeStreakText}>*</Text>}
             />
             <Text style={styles.homeStreakText}>{streakLabel}</Text>

@@ -44,6 +44,8 @@ type Palette = {
   ctaPressed: string;
   ctaText: string;
   tabActive: string;
+  /** Label on a filled tabActive chip (Front|Back selected). */
+  tabActiveText: string;
   tabInactive: string;
   tabBar: string;
   danger: string;
@@ -64,6 +66,7 @@ const light: Palette = {
   ctaPressed: '#3d4a78',
   ctaText: '#ffffff',
   tabActive: '#4f5d95',
+  tabActiveText: '#ffffff',
   tabInactive: '#6b7280',
   tabBar: '#ffffff',
   danger: '#9b2c2c',
@@ -84,6 +87,7 @@ const dark: Palette = {
   ctaPressed: '#5a63a8',
   ctaText: '#ffffff',
   tabActive: '#c4c8ff',
+  tabActiveText: '#0f0f0f',
   tabInactive: '#9ca3af',
   tabBar: '#1a1a1a',
   danger: '#ffb4ab',
@@ -205,14 +209,104 @@ function createStyles(colors: Palette) {
       borderColor: colors.border,
       borderRadius: radii.pill,
       borderWidth: 1,
-      height: 44,
+      height: 48,
       justifyContent: 'center',
-      width: 44,
+      overflow: 'hidden',
+      width: 48,
+    },
+    homeAvatarImage: {
+      height: '100%',
+      width: '100%',
     },
     homeAvatarText: {
       ...label,
       color: colors.text,
       fontSize: 18,
+    },
+    settingsProfileRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: space.lg,
+    },
+    settingsAvatar: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      height: 72,
+      justifyContent: 'center',
+      overflow: 'hidden',
+      width: 72,
+    },
+    searchHeader: {
+      paddingBottom: space.md,
+      paddingHorizontal: space.xl,
+      paddingTop: space.sm,
+    },
+    searchPill: {
+      ...text,
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      color: colors.text,
+      fontSize: 16,
+      minHeight: 44,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+    },
+    discoveryContent: {
+      gap: space.md,
+      paddingBottom: space.tabClearance,
+      paddingHorizontal: space.xl,
+    },
+    discoveryTitle: {
+      ...label,
+      color: colors.text,
+      fontSize: 22,
+    },
+    discoveryChipRow: {
+      flexDirection: 'row',
+      gap: space.sm,
+      paddingVertical: space.xs,
+    },
+    discoveryChip: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      minHeight: 36,
+      justifyContent: 'center',
+      paddingHorizontal: space.lg,
+      paddingVertical: space.sm,
+    },
+    discoveryChipPressed: {
+      backgroundColor: colors.surfacePressed,
+      borderColor: colors.tabActive,
+    },
+    discoveryChipText: {
+      ...label,
+      color: colors.text,
+      fontSize: 14,
+    },
+    discoverySoon: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 13,
+    },
+    discoveryGhostRow: {
+      flexDirection: 'row',
+      gap: space.md,
+      marginTop: space.sm,
+    },
+    discoveryGhostTile: {
+      aspectRatio: tileAspect,
+      borderColor: colors.border,
+      borderRadius: radii.lg,
+      borderStyle: 'dashed',
+      borderWidth: 1.5,
+      flex: 1,
     },
     homeProfileCopy: {
       flex: 1,
@@ -736,7 +830,7 @@ function createStyles(colors: Palette) {
       paddingVertical: space.sm,
     },
     faceTabSelected: {
-      backgroundColor: colors.surfacePressed,
+      backgroundColor: colors.tabActive,
     },
     faceTabText: {
       ...label,
@@ -745,7 +839,7 @@ function createStyles(colors: Palette) {
     },
     faceTabTextSelected: {
       ...label,
-      color: colors.text,
+      color: colors.tabActiveText,
       fontSize: 15,
     },
     fieldSlotRow: {
@@ -756,12 +850,52 @@ function createStyles(colors: Palette) {
       borderWidth: 1,
       flexDirection: 'row',
       gap: space.sm,
+      minHeight: 52,
       paddingHorizontal: space.sm,
       paddingVertical: space.sm,
     },
     fieldSlotReorder: {
       alignItems: 'center',
       justifyContent: 'center',
+      minWidth: 28,
+    },
+    fieldSlotLock: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 28,
+    },
+    fieldNameInput: {
+      ...text,
+      color: colors.text,
+      flex: 1,
+      fontSize: 16,
+      minHeight: 36,
+      paddingVertical: space.xs,
+    },
+    fieldNameInputHeading: {
+      ...label,
+      color: colors.text,
+      flex: 1,
+      fontSize: 16,
+      minHeight: 36,
+      paddingVertical: space.xs,
+    },
+    addFieldDashed: {
+      alignItems: 'center',
+      borderColor: colors.tabActive,
+      borderRadius: radii.md,
+      borderStyle: 'dashed',
+      borderWidth: 1.5,
+      flexDirection: 'row',
+      gap: space.sm,
+      justifyContent: 'center',
+      minHeight: 48,
+      paddingHorizontal: space.md,
+    },
+    addFieldDashedText: {
+      ...label,
+      color: colors.tabActive,
+      fontSize: 15,
     },
     typeChip: {
       backgroundColor: colors.surfacePressed,

@@ -9,9 +9,12 @@ import {
   cardPreview,
   DEFAULT_FIELDS,
   DEFAULT_RECIPE,
-  moveField,
+  moveExtraField,
   recipeForFields,
   removeField,
+  renameField,
+  renameValues,
+  reorderExtraFields,
   valuesForFields,
   type Attempt,
   type Card,
@@ -161,13 +164,17 @@ function writeValues(db: SQLiteDatabase, cards: Card[], fields: readonly string[
   }
 }
 
-function applyFields(deckId: string, fields: string[]): { ok: true } | { ok: false; error: string } {
+function applyFields(
+  deckId: string,
+  fields: string[],
+  recipeOverride?: Recipe,
+): { ok: true } | { ok: false; error: string } {
   const db = getDatabase();
   const current = readDeckRecord(db, deckId);
   if (!current) {
     return { ok: false, error: 'This deck is not on the phone.' };
   }
-  const recipe = recipeForFields(fields, recipeFrom(current));
+  const recipe = recipeOverride ?? recipeForFields(fields, recipeFrom(current));
   const cards = readCardRecords(db, deckId).map(
     (record): Card => ({
       id: record.id,
@@ -373,16 +380,77 @@ export function addDeckField(deckId: string, raw: string): { ok: true } | { ok: 
 }
 
 export function removeDeckField(deckId: string, name: string): { ok: true } | { ok: false; error: string } {
-  const result = removeField(getFields(getDatabase(), deckId), name);
+  const db = getDatabase();
+  const current = readDeckRecord(db, deckId);
+  if (!current) {
+    return { ok: false, error: 'This deck is not on the phone.' };
+  }
+  const result = removeField(getFields(db, deckId), name, recipeFrom(current));
   if (!result.ok) {
     return result;
   }
   return applyFields(deckId, result.fields);
 }
 
+/** Move an extra field among extras only; face headings stay locked. */
 export function moveDeckField(deckId: string, name: string, direction: -1 | 1) {
-  const fields = getFields(getDatabase(), deckId);
-  applyFields(deckId, moveField(fields, name, direction));
+  const db = getDatabase();
+  const current = readDeckRecord(db, deckId);
+  if (!current) {
+    return;
+  }
+  const recipe = recipeFrom(current);
+  applyFields(deckId, moveExtraField(getFields(db, deckId), recipe, name, direction), recipe);
+}
+
+export function reorderDeckExtraFields(deckId: string, orderedExtras: readonly string[]) {
+  const db = getDatabase();
+  const current = readDeckRecord(db, deckId);
+  if (!current) {
+    return;
+  }
+  const recipe = recipeFrom(current);
+  applyFields(deckId, reorderExtraFields(getFields(db, deckId), recipe, orderedExtras), recipe);
+}
+
+export function renameDeckField(
+  deckId: string,
+  from: string,
+  raw: string,
+): { ok: true } | { ok: false; error: string } {
+  const db = getDatabase();
+  const current = readDeckRecord(db, deckId);
+  if (!current) {
+    return { ok: false, error: 'This deck is not on the phone.' };
+  }
+  const recipe = recipeFrom(current);
+  const result = renameField(getFields(db, deckId), recipe, from, raw);
+  if (!result.ok) {
+    return result;
+  }
+  if (result.to === from) {
+    return { ok: true };
+  }
+  const cards = readCardRecords(db, deckId).map(
+    (record): Card => ({
+      id: record.id,
+      values: renameValues(parseValues(record.card_values), from, result.to),
+    }),
+  );
+  db.withTransactionSync(() => {
+    replaceFields(db, deckId, result.fields);
+    writeValues(db, cards, result.fields);
+    db.runSync(
+      `UPDATE decks
+       SET recipe_prompt_field = ?, recipe_answer_field = ?, updated_at = ?
+       WHERE id = ?`,
+      result.recipe.promptField,
+      result.recipe.answerField,
+      Date.now(),
+      deckId,
+    );
+  });
+  return { ok: true };
 }
 
 export function saveCard(deckId: string, cardId: string, values: Record<string, string>): string {

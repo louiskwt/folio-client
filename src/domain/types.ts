@@ -53,10 +53,11 @@ export type Deck = {
   updatedAt: number;
 };
 
-export const DEFAULT_FIELDS = ['headword', 'sense', 'example'] as const;
+/** Blank decks start with renamable Heading / Body; seeds keep their own field names. */
+export const DEFAULT_FIELDS = ['Heading', 'Body'] as const;
 
 export const DEFAULT_RECIPE: Recipe = {
-  promptField: 'sense',
-  answerField: 'headword',
+  promptField: 'Heading',
+  answerField: 'Body',
   mode: 'recall',
 };

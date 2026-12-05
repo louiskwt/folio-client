@@ -1,5 +1,9 @@
 // Rules for the ordered field names on a deck.
 // src/db/decks.ts calls these and then writes the tables. Keep SQLite out of this file.
+//
+// Face headings are the recipe prompt (Front) and answer (Back). They stay on the card as the
+// bold top identifier, can be renamed, and cannot be moved or removed. Extra fields reorder
+// among themselves inside the global fields array without disturbing heading positions.
 
 import type { Recipe } from './types';
 
@@ -19,6 +23,10 @@ export function validateFieldName(raw: string, fields: readonly string[]): strin
   return null;
 }
 
+export function isFaceHeading(recipe: Recipe, name: string): boolean {
+  return name === recipe.promptField || name === recipe.answerField;
+}
+
 export function addField(
   fields: readonly string[],
   raw: string,
@@ -34,7 +42,11 @@ export function addField(
 export function removeField(
   fields: readonly string[],
   name: string,
+  recipe?: Recipe,
 ): { ok: true; fields: string[] } | { ok: false; error: string } {
+  if (recipe && isFaceHeading(recipe, name)) {
+    return { ok: false, error: 'Front and Back each keep a heading field.' };
+  }
   if (fields.length <= 1) {
     return { ok: false, error: 'A deck keeps at least one field.' };
   }
@@ -57,6 +69,103 @@ export function moveField(fields: readonly string[], name: string, direction: -1
   }
   next.splice(index, 1);
   next.splice(target, 0, item);
+  return next;
+}
+
+/** Reorder an extra field among extras only; face headings stay put. */
+export function moveExtraField(
+  fields: readonly string[],
+  recipe: Recipe,
+  name: string,
+  direction: -1 | 1,
+): string[] {
+  if (isFaceHeading(recipe, name)) {
+    return [...fields];
+  }
+  const extras = fields.filter((field) => !isFaceHeading(recipe, field));
+  const index = extras.indexOf(name);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= extras.length) {
+    return [...fields];
+  }
+  const nextExtras = [...extras];
+  const item = nextExtras[index];
+  if (item === undefined) {
+    return [...fields];
+  }
+  nextExtras.splice(index, 1);
+  nextExtras.splice(target, 0, item);
+  let extraIndex = 0;
+  return fields.map((field) => (isFaceHeading(recipe, field) ? field : nextExtras[extraIndex++]!));
+}
+
+/** Replace extras with a new order; headings keep their indices. */
+export function reorderExtraFields(
+  fields: readonly string[],
+  recipe: Recipe,
+  orderedExtras: readonly string[],
+): string[] {
+  const currentExtras = fields.filter((field) => !isFaceHeading(recipe, field));
+  if (
+    orderedExtras.length !== currentExtras.length ||
+    orderedExtras.some((name) => !currentExtras.includes(name))
+  ) {
+    return [...fields];
+  }
+  let extraIndex = 0;
+  return fields.map((field) =>
+    isFaceHeading(recipe, field) ? field : orderedExtras[extraIndex++]!,
+  );
+}
+
+export function renameField(
+  fields: readonly string[],
+  recipe: Recipe,
+  from: string,
+  raw: string,
+): { ok: true; fields: string[]; recipe: Recipe; to: string } | { ok: false; error: string } {
+  if (!fields.includes(from)) {
+    return { ok: false, error: 'That field is not on this deck.' };
+  }
+  const trimmed = raw.trim();
+  if (trimmed === from) {
+    return { ok: true, fields: [...fields], recipe, to: from };
+  }
+  const error = validateFieldName(
+    trimmed,
+    fields.filter((field) => field !== from),
+  );
+  if (error) {
+    return { ok: false, error };
+  }
+  const nextFields = fields.map((field) => (field === from ? trimmed : field));
+  return {
+    ok: true,
+    fields: nextFields,
+    to: trimmed,
+    recipe: {
+      ...recipe,
+      promptField: recipe.promptField === from ? trimmed : recipe.promptField,
+      answerField: recipe.answerField === from ? trimmed : recipe.answerField,
+    },
+  };
+}
+
+export function renameValues(
+  values: Record<string, string>,
+  from: string,
+  to: string,
+): Record<string, string> {
+  if (from === to) {
+    return { ...values };
+  }
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    next[key === from ? to : key] = value;
+  }
+  if (!(to in next)) {
+    next[to] = '';
+  }
   return next;
 }
 

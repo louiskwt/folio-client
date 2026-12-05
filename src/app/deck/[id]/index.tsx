@@ -11,8 +11,9 @@ import {
   addDeckField,
   deleteDeck,
   getDeckDetail,
-  moveDeckField,
   removeDeckField,
+  renameDeckField,
+  reorderDeckExtraFields,
   setReviewMisses,
   updateTitle,
   type DeckDetail,
@@ -100,9 +101,23 @@ export default function DeckScreen() {
     router.push({ pathname: '/deck/[id]/export', params: { id } });
   }, [id]);
 
-  const onMove = useCallback(
-    (name: string, direction: -1 | 1) => {
-      moveDeckField(id, name, direction);
+  const onRename = useCallback(
+    (from: string, next: string) => {
+      const result = renameDeckField(id, from, next);
+      if (!result.ok) {
+        setFieldError(result.error);
+        return false;
+      }
+      setFieldError(null);
+      reload();
+      return true;
+    },
+    [id, reload],
+  );
+
+  const onReorderExtras = useCallback(
+    (orderedExtras: string[]) => {
+      reorderDeckExtraFields(id, orderedExtras);
       reload();
     },
     [id, reload],
@@ -197,7 +212,8 @@ export default function DeckScreen() {
           fieldError={fieldError}
           onChangeFieldName={setFieldName}
           onAddField={addField}
-          onMove={onMove}
+          onRename={onRename}
+          onReorderExtras={onReorderExtras}
           onRemove={onRemove}
         />
         <Text style={styles.body}>
@@ -232,7 +248,8 @@ export default function DeckScreen() {
     detail,
     fieldError,
     fieldName,
-    onMove,
+    onRename,
+    onReorderExtras,
     onRemove,
     openExport,
     openRecipe,

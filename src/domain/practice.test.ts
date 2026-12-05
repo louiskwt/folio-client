@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { addField, moveField, recipeForFields, removeField } from './fields';
+import {
+  addField,
+  moveExtraField,
+  moveField,
+  recipeForFields,
+  removeField,
+  renameField,
+} from './fields';
 import { checkResponse, recipeIsPracticable, spellingMask } from './practice';
 import { DEFAULT_RECIPE } from './types';
 
@@ -60,6 +67,8 @@ describe('practice', () => {
 });
 
 describe('fields', () => {
+  const recipe = { promptField: 'sense', answerField: 'headword', mode: 'recall' as const };
+
   it('adds a field and rejects a duplicate name', () => {
     const added = addField(['headword', 'sense', 'example'], ' part of speech ');
     expect(added.ok && added.fields).toEqual(['headword', 'sense', 'example', 'part of speech']);
@@ -75,6 +84,35 @@ describe('fields', () => {
     expect(removeField(['headword'], 'headword')).toEqual({
       ok: false,
       error: 'A deck keeps at least one field.',
+    });
+  });
+
+  it('locks face headings from remove and extra-only moves', () => {
+    expect(removeField(['headword', 'sense', 'example'], 'sense', recipe)).toEqual({
+      ok: false,
+      error: 'Front and Back each keep a heading field.',
+    });
+    expect(moveExtraField(['headword', 'sense', 'example', 'paper'], recipe, 'sense', 1)).toEqual([
+      'headword',
+      'sense',
+      'example',
+      'paper',
+    ]);
+    expect(moveExtraField(['headword', 'sense', 'example', 'paper'], recipe, 'example', 1)).toEqual([
+      'headword',
+      'sense',
+      'paper',
+      'example',
+    ]);
+  });
+
+  it('renames a field and remaps the recipe', () => {
+    const renamed = renameField(['headword', 'sense', 'example'], recipe, 'sense', 'prompt');
+    expect(renamed).toEqual({
+      ok: true,
+      fields: ['headword', 'prompt', 'example'],
+      to: 'prompt',
+      recipe: { promptField: 'prompt', answerField: 'headword', mode: 'recall' },
     });
   });
 
