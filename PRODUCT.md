@@ -55,7 +55,7 @@ Workflow preference (owner):
 Confirmed discovery + Home identity:
 
 - **Search** is empty **discovery** for now: search field + **seed chips only** (no private-deck list).
-- **Home** includes a light **profile strip** (avatar, name, streak) above the private shelf.
+- **Home** includes a light **profile strip** (avatar, name, streak, subtle **decks created** count under streak) above the private shelf.
 
 Confirmed card structure UX:
 

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listDecks, type DeckSummary } from '@/db/decks';
 import { Button } from '@/ui/button';
 import { DeckTile } from '@/ui/deck-tile';
+import { HomeProfile } from '@/ui/home-profile';
 import { IconButton } from '@/ui/icon-button';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
 
@@ -89,6 +90,7 @@ export default function HomeScreen() {
         <Text style={styles.brandTitle}>Folio</Text>
         <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
       </View>
+      <HomeProfile deckCount={decks.length} styles={styles} />
       {decks.length === 0 ? (
         empty
       ) : (

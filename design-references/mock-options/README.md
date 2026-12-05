@@ -20,4 +20,4 @@ Shared rules:
 | File | Intent |
 | --- | --- |
 | `guides/search-discovery-empty.jpg` | Empty discovery + seed chips only |
-| `guides/home-with-profile.jpg` | Profile strip above private masonry |
+| `guides/home-with-profile.jpg` | Profile strip above private masonry; subtle decks-created line under streak |
