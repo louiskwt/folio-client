@@ -1,0 +1,69 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+ios
+
+## Users
+
+Primary: a learner who keeps study decks on their phone and returns often to open, build, or practice a deck. Typical situation: short private sessions (commute, desk, exam prep) where the library must be scannable and editing must stay light. Secondary (soon): the same person publishing decks for others to discover and study.
+
+## Product Purpose
+
+Folio is an offline-first study app. A **deck** is a set of cards with named fields, a practice recipe (prompt/answer/mode), and optional export. Studying and export stay on the device today. Success is: find the right deck fast, add or edit cards without friction, practice with a clear prompt/answer loop, and (soon) choose whether a deck can be discovered by others.
+
+## Positioning
+
+Decks are field-structured study objects with a recipe and practice verdicts, not generic notes or social boards. Offline study and on-device export are the current mechanism; public discovery is a near-term product promise layered on the same deck model—not a separate “collection” product.
+
+## Operating Context
+
+- Expo Router screens under `src/app`; SQLite via `src/db`; testable rules in `src/domain`.
+- Library → deck editor → card editor / recipe / practice session / export; Seeds remix creates a deck from a bundled list.
+- Portrait-locked mobile; light and dark follow the system scheme.
+- Terminology stays **deck** / **card** / **field** / **recipe** / **seed** (not “collection”).
+
+## Capabilities and Constraints
+
+Confirmed today:
+
+- Private decks on device; `visibility` exists in storage but is always `private` in beta.
+- Create blank deck or remix a seed; edit title, fields, cards; practice (recall/spelling); export via system share sheet.
+- No network for study/export in the current beta.
+
+Confirmed product direction (UI and planning must assume these are real):
+
+- **Home** is the user’s **private library**, laid out like a Pinterest Saved-style masonry tile grid (2 columns), not a simple list.
+- Starting a deck (blank, not remix) collects: **name**, **public or not** (radio), and **optional cover image**, with a **live preview of how the deck tile will look** on Home.
+- Deck editing becomes freer and airier: insert a text/editing field row for card content; cards can **flip** (front/back). Card data-model details are deferred; UI must not invent a conflicting schema.
+- Shared discovery of public decks is a **real near-term promise**; Home remains private library first. Discovery surfaces come next, not instead of the private grid.
+
+Open / deferred:
+
+- Exact bottom-nav destinations beyond Home (Search / profile-or-saved mapping).
+- Where cover images are stored and how public decks sync.
+- Whether practice/export chrome changes in this redesign pass.
+
+## Brand Commitments
+
+- Product name: **Folio**.
+- Keep deck/card vocabulary.
+- Incumbent app already uses **Bricolage Grotesque** and a folio-site-aligned light/dark palette in `src/ui/theme.ts`. Visual world decisions for the redesign are owned by new-work; do not treat the current compact list/editor chrome as the target look.
+- Binding layout references supplied by the owner: Pinterest-style private library grid + floating bottom nav (attached Saved/Home screenshots under design references).
+
+## Evidence on Hand
+
+- Runnable Expo app and README product model.
+- Seed content: `src/seeds/hkdse-writing.ts` (real study cards).
+- Owner screenshots: Pinterest masonry + floating tab bar; current Folio deck editor (dense list/fields) as the anti-reference for air and freestyle editing.
+- No cover-image library or public feed data yet; mockups may use synthetic covers labeled as such.
+
+## Product Principles
+
+1. **Private library first** — Home is my decks; public discovery extends Folio, it does not replace ownership.
+2. **Deck truth** — One deck model; visibility and cover are attributes of a deck, not a second product noun.
+3. **Scan then study** — Tiles must communicate a deck at a glance (cover or centered title); practice remains a focused loop.
+4. **Edit with air** — Creating and editing cards should feel freestyle and spacious, with clear insert affordances and flip, without pretending the schema is finished.
+5. **Offline honesty** — Do not imply network behavior the beta cannot do; when previewing public, be clear about what is local now vs promised soon.
