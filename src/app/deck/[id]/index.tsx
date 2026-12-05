@@ -18,6 +18,7 @@ import {
   type DeckDetail,
 } from '@/db/decks';
 import { Button } from '@/ui/button';
+import { DeckFieldsPanel } from '@/ui/deck-fields-panel';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
@@ -49,46 +50,6 @@ const CardLine = memo(function CardLine({
         {item.preview}
       </Text>
     </Pressable>
-  );
-});
-
-const FieldLine = memo(function FieldLine({
-  name,
-  index,
-  count,
-  styles,
-  onMove,
-  onRemove,
-}: {
-  name: string;
-  index: number;
-  count: number;
-  styles: AppStyles;
-  onMove: (name: string, direction: -1 | 1) => void;
-  onRemove: (name: string) => void;
-}) {
-  const moveUp = useCallback(() => {
-    onMove(name, -1);
-  }, [name, onMove]);
-  const moveDown = useCallback(() => {
-    onMove(name, 1);
-  }, [name, onMove]);
-  const remove = useCallback(() => {
-    onRemove(name);
-  }, [name, onRemove]);
-  return (
-    <View style={styles.fieldRow}>
-      <Text style={styles.fieldName}>{name}</Text>
-      <Pressable accessibilityRole="button" disabled={index === 0} onPress={moveUp} style={styles.smallHit}>
-        <Text style={index === 0 ? styles.smallTextDisabled : styles.smallText}>Up</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" disabled={index === count - 1} onPress={moveDown} style={styles.smallHit}>
-        <Text style={index === count - 1 ? styles.smallTextDisabled : styles.smallText}>Down</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={remove} style={styles.smallHit}>
-        <Text style={styles.dangerText}>Remove</Text>
-      </Pressable>
-    </View>
   );
 });
 
@@ -228,31 +189,17 @@ export default function DeckScreen() {
           placeholder="Untitled deck"
           placeholderTextColor={palette.secondary}
         />
-        <Text style={styles.label}>Fields</Text>
-        <View style={styles.stack}>
-          {detail.fields.map((name, index) => (
-            <FieldLine
-              key={name}
-              name={name}
-              index={index}
-              count={detail.fields.length}
-              styles={styles}
-              onMove={onMove}
-              onRemove={onRemove}
-            />
-          ))}
-        </View>
-        <TextInput
-          value={fieldName}
-          onChangeText={setFieldName}
-          onSubmitEditing={addField}
-          style={styles.input}
-          placeholder="Add a field"
-          placeholderTextColor={palette.secondary}
-          autoCapitalize="none"
+        <DeckFieldsPanel
+          fields={detail.fields}
+          recipe={detail.recipe}
+          styles={styles}
+          fieldName={fieldName}
+          fieldError={fieldError}
+          onChangeFieldName={setFieldName}
+          onAddField={addField}
+          onMove={onMove}
+          onRemove={onRemove}
         />
-        {fieldError ? <Text style={styles.error}>{fieldError}</Text> : null}
-        <Button label="Add field" onPress={addField} styles={styles} />
         <Text style={styles.body}>
           Ask {detail.recipe.promptField}, check {detail.recipe.answerField}, {detail.recipe.mode}.
         </Text>

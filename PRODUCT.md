@@ -59,15 +59,15 @@ Confirmed discovery + Home identity:
 
 Confirmed card structure UX:
 
-- Deck hub **Fields** collapsed by default (summary). Expand to **Front | Back** with default **Heading** + **Body** slots, type **Text** for now, drag to reorder.
-- Expand chrome **open for pick**: inline accordion vs Card-layout sheet — mock options in `design-references/mock-options/fields/`.
+- Deck hub **Fields** = **A + B**: collapsed summary by default; expand **inline** with **Front | Back** tabs.
+- Slots show existing fields mapped through the recipe (Front → prompt, Back → answer); type chip **Text** for now; reorder via chevrons; richer types / true drag later.
+- Mock reference: `design-references/mock-options/fields/A-collapsed.jpg`, `B-inline-*.jpg`.
 
 Open / deferred:
 
 - Where cover images are stored and how public decks sync.
 - Public discovery masonry beyond seeds.
-- Field types beyond plain text.
-- Fields expand pattern (inline **B** vs sheet **C**).
+- Field types beyond plain text; Heading/Body default names vs recipe-mapped names.
 
 ## Brand Commitments
 

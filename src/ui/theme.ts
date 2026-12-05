@@ -633,6 +633,92 @@ function createStyles(colors: Palette) {
       color: colors.ctaText,
       fontSize: 15,
     },
+    fieldsPanel: {
+      gap: space.sm,
+    },
+    fieldsDisclosure: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      flexDirection: 'row',
+      gap: space.sm,
+      minHeight: 48,
+      paddingHorizontal: space.md,
+      paddingVertical: space.md,
+    },
+    fieldsDisclosureTitle: {
+      ...label,
+      color: colors.text,
+      fontSize: 16,
+    },
+    fieldsDisclosureSummary: {
+      ...text,
+      color: colors.secondary,
+      flex: 1,
+      fontSize: 13,
+      textAlign: 'right',
+    },
+    fieldsExpanded: {
+      gap: space.md,
+      paddingTop: space.xs,
+    },
+    faceTabRow: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      flexDirection: 'row',
+      padding: space.xs,
+    },
+    faceTab: {
+      alignItems: 'center',
+      borderRadius: radii.sm,
+      flex: 1,
+      minHeight: 36,
+      justifyContent: 'center',
+      paddingVertical: space.sm,
+    },
+    faceTabSelected: {
+      backgroundColor: colors.surfacePressed,
+    },
+    faceTabText: {
+      ...label,
+      color: colors.secondary,
+      fontSize: 15,
+    },
+    faceTabTextSelected: {
+      ...label,
+      color: colors.text,
+      fontSize: 15,
+    },
+    fieldSlotRow: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      flexDirection: 'row',
+      gap: space.sm,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.sm,
+    },
+    fieldSlotReorder: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    typeChip: {
+      backgroundColor: colors.surfacePressed,
+      borderRadius: radii.pill,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+    },
+    typeChipText: {
+      ...label,
+      color: colors.secondary,
+      fontSize: 12,
+    },
   });
 }
 
