@@ -8,7 +8,7 @@ export type Mode = 'recall' | 'spelling';
 
 export type Verdict = 'right' | 'wrong' | 'shown';
 
-export type Visibility = 'private';
+export type Visibility = 'private' | 'public';
 
 export type Recipe = {
   promptField: string;

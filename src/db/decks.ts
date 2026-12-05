@@ -19,6 +19,7 @@ import {
   type Mode,
   type Recipe,
   type Verdict,
+  type Visibility,
 } from '@/domain';
 import type { SeedList } from '@/seeds/types';
 
@@ -29,6 +30,8 @@ export type DeckSummary = {
   id: string;
   title: string;
   cardCount: number;
+  coverUri: string | null;
+  visibility: Visibility;
   parentTitle: string | null;
   updatedAt: number;
 };
@@ -36,11 +39,19 @@ export type DeckSummary = {
 export type DeckDetail = {
   id: string;
   title: string;
+  coverUri: string | null;
+  visibility: Visibility;
   parentTitle: string | null;
   fields: string[];
   recipe: Recipe;
   reviewMisses: boolean;
   cards: { id: string; preview: string }[];
+};
+
+export type CreateDeckInput = {
+  title?: string;
+  visibility?: Visibility;
+  coverUri?: string | null;
 };
 
 export type SessionPlan = {
@@ -58,6 +69,8 @@ export type StoredCard = {
 type DeckRecord = {
   id: string;
   title: string;
+  visibility: string;
+  cover_uri: string | null;
   parent_id: string | null;
   parent_title: string | null;
   recipe_prompt_field: string;
@@ -70,6 +83,10 @@ type DeckRecord = {
 
 function asMode(value: string): Mode {
   return value === 'spelling' ? 'spelling' : 'recall';
+}
+
+function asVisibility(value: string): Visibility {
+  return value === 'public' ? 'public' : 'private';
 }
 
 function asVerdict(value: string): Verdict {
@@ -107,8 +124,8 @@ function getFields(db: SQLiteDatabase, deckId: string): string[] {
 
 function readDeckRecord(db: SQLiteDatabase, id: string): DeckRecord | null {
   return db.getFirstSync<DeckRecord>(
-    `SELECT id, title, parent_id, parent_title, recipe_prompt_field, recipe_answer_field, recipe_mode,
-            review_misses, created_at, updated_at
+    `SELECT id, title, visibility, cover_uri, parent_id, parent_title, recipe_prompt_field, recipe_answer_field,
+            recipe_mode, review_misses, created_at, updated_at
      FROM decks WHERE id = ?`,
     id,
   );
@@ -178,11 +195,13 @@ export function listDecks(): DeckSummary[] {
     .getAllSync<{
       id: string;
       title: string;
+      visibility: string;
+      cover_uri: string | null;
       parent_title: string | null;
       updated_at: number;
       card_count: number;
     }>(
-      `SELECT d.id, d.title, d.parent_title, d.updated_at, COUNT(c.id) AS card_count
+      `SELECT d.id, d.title, d.visibility, d.cover_uri, d.parent_title, d.updated_at, COUNT(c.id) AS card_count
        FROM decks d
        LEFT JOIN cards c ON c.deck_id = d.id
        GROUP BY d.id
@@ -192,22 +211,30 @@ export function listDecks(): DeckSummary[] {
       id: row.id,
       title: row.title,
       cardCount: row.card_count,
+      coverUri: row.cover_uri,
+      visibility: asVisibility(row.visibility),
       parentTitle: row.parent_title,
       updatedAt: row.updated_at,
     }));
 }
 
-export function createDeck(): string {
+export function createDeck(input: CreateDeckInput = {}): string {
   const db = getDatabase();
   const id = createId();
   const now = Date.now();
+  const title = input.title?.trim() || 'Untitled deck';
+  const visibility = input.visibility === 'public' ? 'public' : 'private';
+  const coverUri = input.coverUri ?? null;
   db.withTransactionSync(() => {
     db.runSync(
       `INSERT INTO decks (
-         id, title, visibility, parent_id, parent_title,
+         id, title, visibility, cover_uri, parent_id, parent_title,
          recipe_prompt_field, recipe_answer_field, recipe_mode, review_misses, created_at, updated_at
-       ) VALUES (?, 'Untitled deck', 'private', NULL, NULL, ?, ?, ?, 0, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, 0, ?, ?)`,
       id,
+      title,
+      visibility,
+      coverUri,
       DEFAULT_RECIPE.promptField,
       DEFAULT_RECIPE.answerField,
       DEFAULT_RECIPE.mode,
@@ -233,6 +260,8 @@ export function getDeckDetail(id: string): DeckDetail | null {
   return {
     id: record.id,
     title: record.title,
+    coverUri: record.cover_uri,
+    visibility: asVisibility(record.visibility),
     parentTitle: record.parent_title,
     fields,
     recipe: recipeFrom(record),
@@ -290,7 +319,7 @@ export function getExportDeck(id: string): Deck | null {
   return {
     id: record.id,
     title: record.title,
-    visibility: 'private',
+    visibility: asVisibility(record.visibility),
     parent: record.parent_id ? { id: record.parent_id, title: record.parent_title ?? '' } : null,
     fields,
     recipe: recipeFrom(record),
@@ -356,12 +385,14 @@ export function moveDeckField(deckId: string, name: string, direction: -1 | 1) {
   applyFields(deckId, moveField(fields, name, direction));
 }
 
-export function saveCard(deckId: string, cardId: string, values: Record<string, string>) {
+export function saveCard(deckId: string, cardId: string, values: Record<string, string>): string {
   const db = getDatabase();
   const fields = getFields(db, deckId);
   const stored = JSON.stringify(valuesForFields(values, fields));
+  let savedId = cardId;
   db.withTransactionSync(() => {
     if (cardId === 'new') {
+      savedId = createId();
       const position =
         db.getFirstSync<{ max_position: number | null }>(
           'SELECT MAX(position) AS max_position FROM cards WHERE deck_id = ?',
@@ -369,7 +400,7 @@ export function saveCard(deckId: string, cardId: string, values: Record<string, 
         )?.max_position ?? -1;
       db.runSync(
         'INSERT INTO cards (id, deck_id, position, "values") VALUES (?, ?, ?, ?)',
-        createId(),
+        savedId,
         deckId,
         position + 1,
         stored,
@@ -379,6 +410,7 @@ export function saveCard(deckId: string, cardId: string, values: Record<string, 
     }
     touch(db, deckId);
   });
+  return savedId;
 }
 
 export function deleteCard(deckId: string, cardId: string) {
@@ -490,9 +522,9 @@ export function remixSeed(seed: SeedList): string {
   db.withTransactionSync(() => {
     db.runSync(
       `INSERT INTO decks (
-         id, title, visibility, parent_id, parent_title,
+         id, title, visibility, cover_uri, parent_id, parent_title,
          recipe_prompt_field, recipe_answer_field, recipe_mode, review_misses, created_at, updated_at
-       ) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, 0, ?, ?)`,
+       ) VALUES (?, ?, 'private', NULL, ?, ?, ?, ?, ?, 0, ?, ?)`,
       id,
       seed.title,
       seed.id,

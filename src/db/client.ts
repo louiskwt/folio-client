@@ -1,9 +1,9 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
-// user_version starts at 0. A new file is created at version 2 (decks and cards).
-// A version 1 file (pieces and rows) is renamed in place. After version 2, migrate() returns,
-// so editing SCHEMA leaves an existing file untouched. A later column or table needs its own version branch.
+// user_version starts at 0. A new file is created at version 3 (decks, cards, cover_uri).
+// A version 1 file (pieces and rows) is renamed in place. Version 2 gains cover_uri in place.
+// Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
 
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS decks (
   id TEXT PRIMARY KEY NOT NULL,
   title TEXT NOT NULL,
   visibility TEXT NOT NULL DEFAULT 'private',
+  cover_uri TEXT,
   parent_id TEXT,
   parent_title TEXT,
   recipe_prompt_field TEXT NOT NULL,
@@ -99,12 +100,16 @@ function migrate(db: SQLiteDatabase) {
   const version = db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
   if (version < 1) {
     db.execSync(SCHEMA);
-    db.execSync('PRAGMA user_version = 2;');
+    db.execSync('PRAGMA user_version = 3;');
     return;
   }
   if (version < 2) {
     db.execSync(MIGRATION_V2);
     db.execSync('PRAGMA user_version = 2;');
+  }
+  if (version < 3) {
+    db.execSync('ALTER TABLE decks ADD COLUMN cover_uri TEXT;');
+    db.execSync('PRAGMA user_version = 3;');
   }
 }
 

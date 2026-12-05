@@ -1,8 +1,8 @@
-// Deck editor: title, field list, recipe summary, review-misses switch, and card previews.
-// Field rules live in src/domain/fields.ts. This screen calls the wrappers in src/db/decks.ts, which persist them.
+// Deck hub: title, fields, recipe, review-misses, practice/export/add card. Light restyle only — same behaviors.
 
+import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
@@ -45,7 +45,9 @@ const CardLine = memo(function CardLine({
       onPress={handlePress}
       style={({ pressed }) => (pressed ? styles.rowPressed : styles.row)}
     >
-      <Text style={styles.rowTitle}>{item.preview}</Text>
+      <Text style={styles.rowTitle} numberOfLines={2}>
+        {item.preview}
+      </Text>
     </Pressable>
   );
 });
@@ -207,10 +209,16 @@ export default function DeckScreen() {
     }
     const canPractice = recipeIsPracticable(detail.recipe) && detail.cards.length > 0;
     return (
-      <View style={styles.block}>
+      <View style={[styles.block, { gap: 14 }]}>
+        {detail.coverUri ? (
+          <View style={[styles.coverThumb, { alignSelf: 'flex-start', height: 72, width: 72 }]}>
+            <Image source={{ uri: detail.coverUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+          </View>
+        ) : null}
         {detail.parentTitle ? (
           <Text style={styles.meta}>Remix of {detail.parentTitle}. Edits stay on this copy.</Text>
         ) : null}
+        <Text style={styles.meta}>{detail.visibility === 'public' ? 'Public · on this phone' : 'Private'}</Text>
         <Text style={styles.label}>Title</Text>
         <TextInput
           value={title}
@@ -253,7 +261,7 @@ export default function DeckScreen() {
         )}
         <Button label="Change recipe" onPress={openRecipe} styles={styles} />
         <View style={styles.switchRow}>
-          <View style={styles.stack}>
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.rowTitle}>Review misses</Text>
             <Text style={styles.meta}>Only cards whose latest attempt was wrong.</Text>
           </View>
@@ -293,7 +301,7 @@ export default function DeckScreen() {
 
   const footer = useMemo(
     () => (
-      <View style={styles.block}>
+      <View style={[styles.block, { marginTop: 16 }]}>
         <Button label="Delete deck" kind="danger" onPress={confirmDelete} styles={styles} />
       </View>
     ),
@@ -316,6 +324,7 @@ export default function DeckScreen() {
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen options={{ title: detail.title || 'Deck' }} />
       <FlashList
         style={styles.screen}
         data={detail.cards}

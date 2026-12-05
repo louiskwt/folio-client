@@ -1,5 +1,5 @@
 // Light and dark stylesheets, built once. Screens take useAppStyles() and pass that object into Button and list rows.
-// Colors match folio-site. Text styles name a loaded Bricolage file, because a custom family ignores fontWeight.
+// Colors match folio-site + planned-mocks (dark #000 / surface #16181c / lavender tab active). Bricolage file names ignore fontWeight.
 
 import { Platform, StyleSheet, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
 
@@ -8,6 +8,26 @@ export const fonts = {
   semibold: 'BricolageGrotesque_600SemiBold',
   bold: 'BricolageGrotesque_700Bold',
 } as const;
+
+export const space = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 28,
+  tabClearance: 96,
+} as const;
+
+export const radii = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  pill: 999,
+} as const;
+
+/** Portrait deck tile: width:height ≈ 3:4 */
+export const tileAspect = 3 / 4;
 
 type Palette = {
   background: string;
@@ -19,6 +39,13 @@ type Palette = {
   accent: string;
   accentPressed: string;
   accentText: string;
+  /** Filled CTA (e.g. Save) — deep enough for white label in both schemes. */
+  cta: string;
+  ctaPressed: string;
+  ctaText: string;
+  tabActive: string;
+  tabInactive: string;
+  tabBar: string;
   danger: string;
   good: string;
 };
@@ -33,6 +60,12 @@ const light: Palette = {
   accent: '#334155',
   accentPressed: '#0f172a',
   accentText: '#f7f7f5',
+  cta: '#4f5d95',
+  ctaPressed: '#3d4a78',
+  ctaText: '#ffffff',
+  tabActive: '#4f5d95',
+  tabInactive: '#6b7280',
+  tabBar: '#ffffff',
   danger: '#9b2c2c',
   good: '#1a6b45',
 };
@@ -44,19 +77,23 @@ const dark: Palette = {
   text: '#e7e9ea',
   secondary: '#8b98a5',
   border: '#2f3336',
-  accent: '#cbd5e1',
-  accentPressed: '#f8fafc',
-  accentText: '#0f0f0f',
+  accent: '#4a5568',
+  accentPressed: '#64748b',
+  accentText: '#f8fafc',
+  cta: '#6b75c4',
+  ctaPressed: '#5a63a8',
+  ctaText: '#ffffff',
+  tabActive: '#c4c8ff',
+  tabInactive: '#9ca3af',
+  tabBar: '#1a1a1a',
   danger: '#ffb4ab',
   good: '#8ed4a8',
 };
 
-const radius = 4;
-
 function createStyles(colors: Palette) {
   const button: ViewStyle = {
     minHeight: 44,
-    borderRadius: radius,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -80,29 +117,34 @@ function createStyles(colors: Palette) {
     header: {
       backgroundColor: colors.background,
       borderBottomColor: colors.border,
-      borderBottomWidth: 1,
+      borderBottomWidth: 0,
     },
     headerTint: {
       color: colors.text,
     },
     listContent: {
-      paddingHorizontal: 20,
-      paddingTop: 12,
-      paddingBottom: 32,
+      paddingHorizontal: space.xl,
+      paddingTop: space.md,
+      paddingBottom: space.tabClearance,
+    },
+    masonryContent: {
+      paddingHorizontal: space.md,
+      paddingTop: space.sm,
+      paddingBottom: space.tabClearance,
     },
     sessionContent: {
       flexGrow: 1,
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 16,
+      paddingHorizontal: space.xl,
+      paddingTop: space.lg,
+      paddingBottom: space.xxl,
+      gap: space.lg,
     },
     stack: {
-      gap: 12,
+      gap: space.md,
     },
     block: {
-      gap: 8,
-      marginBottom: 16,
+      gap: space.sm,
+      marginBottom: space.lg,
     },
     body: {
       ...text,
@@ -121,27 +163,54 @@ function createStyles(colors: Palette) {
       color: colors.secondary,
       fontSize: 16,
       lineHeight: 22,
-      marginTop: 8,
+      marginTop: space.sm,
+    },
+    emptyCenter: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: space.xxl,
+      gap: space.lg,
+      paddingBottom: space.tabClearance,
+    },
+    emptyTitle: {
+      fontFamily: fonts.semibold,
+      color: colors.text,
+      fontSize: 18,
+    },
+    brandTitle: {
+      fontFamily: fonts.bold,
+      color: colors.text,
+      fontSize: 28,
+      letterSpacing: -0.8,
+    },
+    homeHeader: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingHorizontal: space.xl,
+      paddingBottom: space.md,
+      paddingTop: space.sm,
     },
     row: {
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: radius,
+      borderRadius: radii.md,
       borderWidth: 1,
-      marginBottom: 8,
-      paddingHorizontal: 16,
+      marginBottom: space.sm,
+      paddingHorizontal: space.lg,
       paddingVertical: 14,
-      gap: 4,
+      gap: space.xs,
     },
     rowPressed: {
       backgroundColor: colors.surfacePressed,
       borderColor: colors.border,
-      borderRadius: radius,
+      borderRadius: radii.md,
       borderWidth: 1,
-      marginBottom: 8,
-      paddingHorizontal: 16,
+      marginBottom: space.sm,
+      paddingHorizontal: space.lg,
       paddingVertical: 14,
-      gap: 4,
+      gap: space.xs,
     },
     rowTitle: {
       ...label,
@@ -199,18 +268,18 @@ function createStyles(colors: Palette) {
     buttonRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 8,
+      gap: space.sm,
     },
     fieldRow: {
       alignItems: 'center',
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: radius,
+      borderRadius: radii.md,
       borderWidth: 1,
       flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      gap: space.sm,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
     },
     fieldName: {
       ...label,
@@ -219,12 +288,12 @@ function createStyles(colors: Palette) {
       fontSize: 16,
     },
     smallHit: {
-      paddingHorizontal: 4,
+      paddingHorizontal: space.xs,
       paddingVertical: 6,
     },
     smallText: {
       ...label,
-      color: colors.accent,
+      color: colors.tabActive,
       fontSize: 14,
     },
     smallTextDisabled: {
@@ -241,26 +310,43 @@ function createStyles(colors: Palette) {
       ...text,
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: radius,
+      borderRadius: radii.md,
       borderWidth: 1,
       color: colors.text,
       fontSize: 16,
       minHeight: 44,
-      paddingHorizontal: 12,
+      paddingHorizontal: space.md,
       paddingVertical: 10,
     },
     inputMultiline: {
       ...text,
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: radius,
+      borderRadius: radii.md,
       borderWidth: 1,
       color: colors.text,
       fontSize: 16,
       minHeight: 96,
-      paddingHorizontal: 12,
+      paddingHorizontal: space.md,
       paddingVertical: 10,
       textAlignVertical: 'top',
+    },
+    notesInput: {
+      ...text,
+      color: colors.text,
+      fontSize: 17,
+      lineHeight: 26,
+      minHeight: 160,
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      textAlignVertical: 'top',
+    },
+    notesFieldTitle: {
+      fontFamily: fonts.bold,
+      color: colors.text,
+      fontSize: 28,
+      letterSpacing: -0.6,
+      marginBottom: space.lg,
     },
     label: {
       ...label,
@@ -295,7 +381,7 @@ function createStyles(colors: Palette) {
     switchRow: {
       alignItems: 'center',
       flexDirection: 'row',
-      gap: 12,
+      gap: space.md,
       justifyContent: 'space-between',
     },
     preview: {
@@ -312,6 +398,240 @@ function createStyles(colors: Palette) {
       ...text,
       color: colors.danger,
       fontSize: 14,
+    },
+    tile: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      overflow: 'hidden',
+      width: '100%',
+    },
+    tilePressed: {
+      opacity: 0.88,
+    },
+    tileCover: {
+      ...StyleSheet.absoluteFill,
+    },
+    tileTitleOnly: {
+      alignItems: 'center',
+      aspectRatio: tileAspect,
+      justifyContent: 'center',
+      paddingHorizontal: space.lg,
+      paddingVertical: space.xl,
+    },
+    tileTitle: {
+      fontFamily: fonts.bold,
+      color: colors.text,
+      fontSize: 18,
+      letterSpacing: -0.4,
+      textAlign: 'center',
+    },
+    tileMeta: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 13,
+      marginTop: space.sm,
+      textAlign: 'center',
+    },
+    tileCoverMeta: {
+      ...text,
+      color: '#ffffff',
+      fontSize: 13,
+      marginTop: space.sm,
+      textAlign: 'center',
+      textShadowColor: 'rgba(0,0,0,0.55)',
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3,
+    },
+    tileCoverTitle: {
+      fontFamily: fonts.bold,
+      color: '#ffffff',
+      fontSize: 18,
+      letterSpacing: -0.4,
+      textAlign: 'center',
+      textShadowColor: 'rgba(0,0,0,0.55)',
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3,
+    },
+    iconButton: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: radii.pill,
+      height: 40,
+      justifyContent: 'center',
+      width: 40,
+    },
+    iconButtonPressed: {
+      backgroundColor: colors.surfacePressed,
+    },
+    tabBar: {
+      backgroundColor: colors.tabBar,
+      borderRadius: radii.pill,
+      bottom: space.lg,
+      elevation: 8,
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      left: space.xxl,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.sm,
+      position: 'absolute',
+      right: space.xxl,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 12,
+    },
+    tabItem: {
+      alignItems: 'center',
+      flex: 1,
+      gap: 2,
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingVertical: space.xs,
+    },
+    tabLabel: {
+      fontFamily: fonts.semibold,
+      fontSize: 11,
+    },
+    tabLabelActive: {
+      color: colors.tabActive,
+    },
+    tabLabelInactive: {
+      color: colors.tabInactive,
+    },
+    radioRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: space.xl,
+      marginTop: space.sm,
+    },
+    radioOption: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: space.sm,
+      minHeight: 44,
+    },
+    radioOuter: {
+      alignItems: 'center',
+      borderColor: colors.secondary,
+      borderRadius: radii.pill,
+      borderWidth: 2,
+      height: 22,
+      justifyContent: 'center',
+      width: 22,
+    },
+    radioOuterSelected: {
+      borderColor: colors.tabActive,
+    },
+    radioInner: {
+      backgroundColor: colors.tabActive,
+      borderRadius: radii.pill,
+      height: 12,
+      width: 12,
+    },
+    dashedBox: {
+      alignItems: 'center',
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderStyle: 'dashed',
+      borderWidth: 1,
+      flex: 1,
+      justifyContent: 'center',
+      minHeight: 88,
+      padding: space.md,
+    },
+    coverThumb: {
+      backgroundColor: colors.surfacePressed,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      height: 88,
+      overflow: 'hidden',
+      width: 88,
+    },
+    flipCard: {
+      alignSelf: 'center',
+      aspectRatio: tileAspect,
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      maxWidth: 340,
+      paddingHorizontal: space.xl,
+      paddingVertical: space.xxl,
+      width: '88%',
+    },
+    faceBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.surfacePressed,
+      borderRadius: radii.sm,
+      marginBottom: space.xl,
+      paddingHorizontal: space.md,
+      paddingVertical: space.xs,
+    },
+    faceBadgeText: {
+      fontFamily: fonts.semibold,
+      color: colors.text,
+      fontSize: 13,
+    },
+    flipHint: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 13,
+      marginTop: 'auto',
+      textAlign: 'center',
+    },
+    toolbar: {
+      backgroundColor: colors.surface,
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      flexDirection: 'row',
+      justifyContent: 'space-around',
+      paddingBottom: space.sm,
+      paddingTop: space.sm,
+    },
+    toolbarItem: {
+      alignItems: 'center',
+      gap: 2,
+      minWidth: 64,
+      paddingVertical: space.xs,
+    },
+    toolbarLabel: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 11,
+    },
+    headerAction: {
+      ...label,
+      color: colors.text,
+      fontSize: 16,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.sm,
+    },
+    headerActionMuted: {
+      ...label,
+      color: colors.secondary,
+      fontSize: 16,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.sm,
+    },
+    headerCta: {
+      alignItems: 'center',
+      backgroundColor: colors.cta,
+      borderRadius: radii.pill,
+      justifyContent: 'center',
+      minHeight: 32,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+    },
+    headerCtaPressed: {
+      backgroundColor: colors.ctaPressed,
+    },
+    headerCtaText: {
+      ...label,
+      color: colors.ctaText,
+      fontSize: 15,
     },
   });
 }
@@ -335,6 +655,8 @@ export function useStackScreenOptions() {
   const styles = useAppStyles();
   return {
     headerShadowVisible: false,
+    // Chevron only — avoids the large glass “back + previous title” pill on iOS.
+    headerBackButtonDisplayMode: 'minimal' as const,
     headerStyle: {
       backgroundColor: styles.header.backgroundColor,
       borderBottomColor: styles.header.borderBottomColor,
