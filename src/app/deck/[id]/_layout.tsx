@@ -12,7 +12,7 @@ export default function DeckLayout() {
       <Stack.Screen name="recipe" options={{ title: 'Recipe' }} />
       <Stack.Screen name="session" options={{ title: 'Session' }} />
       <Stack.Screen name="export" options={{ title: 'Export' }} />
-      <Stack.Screen name="card/[cardId]" options={{ title: 'Card' }} />
+      <Stack.Screen name="card/[cardId]" options={{ headerShown: false }} />
     </Stack>
   );
 }

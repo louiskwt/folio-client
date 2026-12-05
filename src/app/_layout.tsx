@@ -1,6 +1,5 @@
-// Root stack: library, seeds, and the deck stack.
-// Fonts load before the splash hides, then the database opens so the library can read it synchronously on focus.
-// Deck screens have their own stack in deck/[id]/_layout.tsx, and this layout hides the header for that path.
+// Root stack: tabs shell, deck setup, deck stack, seeds.
+// Fonts load before the splash hides, then the database opens so Home can read it synchronously on focus.
 
 import {
   BricolageGrotesque_400Regular,
@@ -51,9 +50,10 @@ export default function RootLayout() {
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={screenOptions}>
-        <Stack.Screen name="index" options={{ title: 'Folio' }} />
-        <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'card' }} />
         <Stack.Screen name="deck/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
       </Stack>
     </>
   );

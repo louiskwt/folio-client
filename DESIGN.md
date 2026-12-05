@@ -1,0 +1,38 @@
+# Folio design system
+
+Derived from shipped UI after the library revamp (comps in `design-references/planned-mocks/`).
+
+## Mode
+
+**Operate** — task UI for private study decks on phone.
+
+## Visual world
+
+- **Type:** Bricolage Grotesque (`400` / `600` / `700`) via `@expo-google-fonts/bricolage-grotesque`.
+- **Dark authority:** background `#000000`, surface `#16181c`, secondary `#8b98a5`, tab active `#c4c8ff`, tab bar `#1a1a1a`.
+- **Light:** background `#f7f7f5`, surface `#ffffff`, accent slate `#334155`, follows system scheme.
+- **Radii:** `8` / `12` / `16` / pill `999` (`src/ui/theme.ts` → `radii`).
+- **Space:** `4`–`28`, tab clearance `96` for floating pill.
+- **Deck tile:** portrait aspect `3/4`, modest `16` radius; cover fills tile; title-only centers title + card count.
+
+## Chrome
+
+- Floating pill tabs: **Home · Search · Settings** (`FloatingTabBar`).
+- Home header: **Folio + add** only; Search is tab-only.
+- Setup and card edit are full screens (not sheets).
+
+## Components
+
+| Primitive | Path |
+| --- | --- |
+| Theme / tokens | `src/ui/theme.ts` |
+| Button | `src/ui/button.tsx` |
+| IconButton | `src/ui/icon-button.tsx` |
+| DeckTile | `src/ui/deck-tile.tsx` |
+| FloatingTabBar | `src/ui/floating-tab-bar.tsx` |
+
+## Product mapping (presentation)
+
+- Front/Back in card edit ↔ recipe `promptField` / `answerField` (`src/domain/faces.ts`).
+- Cover URIs are device-local; omitted from portable Folio JSON.
+- `visibility` may be `public` locally; discovery is not shipped.

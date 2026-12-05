@@ -5,7 +5,7 @@
 
 import { indexCards } from './deck';
 import { valuesForFields } from './fields';
-import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Verdict } from './types';
+import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Verdict, Visibility } from './types';
 
 export type ExportFormat = 'folio' | 'markdown' | 'csv' | 'anki' | 'quizlet';
 
@@ -28,7 +28,7 @@ type FolioFile = {
   deck: {
     id: string;
     title: string;
-    visibility: 'private';
+    visibility: 'private' | 'public';
     parent: DeckParent | null;
     fields: string[];
     recipe: Recipe;
@@ -37,6 +37,8 @@ type FolioFile = {
     attempts: Attempt[];
   };
 };
+
+// Cover images are device-local file URIs and are not part of portable Folio JSON.
 
 const VERDICTS = new Set<Verdict>(['right', 'wrong', 'shown']);
 const MODES = new Set<Recipe['mode']>(['recall', 'spelling']);
@@ -226,7 +228,7 @@ export function parseFolioJson(source: string): Deck {
   return {
     id: body.id,
     title: body.title,
-    visibility: 'private',
+    visibility: asVisibility(body.visibility),
     parent: readParent(body.parent),
     fields: body.fields as string[],
     recipe,
@@ -237,6 +239,10 @@ export function parseFolioJson(source: string): Deck {
     createdAt: 0,
     updatedAt: 0,
   };
+}
+
+function asVisibility(value: unknown): Visibility {
+  return value === 'public' ? 'public' : 'private';
 }
 
 function csvCell(value: string): string {
