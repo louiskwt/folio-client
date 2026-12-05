@@ -10,18 +10,20 @@ Planning kit for the private-library + freestyle deck-edit redesign. Not shippin
 | `owner-shots/pinterest-discovery-feed.jpg` | Secondary cue for 2-column tiles + floating pill tab bar |
 | `owner-shots/folio-current-deck-editor.jpg` | **Anti-reference** — dense editor to leave behind (more air, freestyle cards) |
 
-## Planned mock / asset set (create next after shape confirmation)
+## Planned mock / asset set
 
-Produce these as comps or coded prototypes under `planned-mocks/` (names are stable for handoff):
+Comps land under `planned-mocks/` (names stable for handoff). UI work is **comp-first**; tap/feature behavior is **code-first**.
 
-1. `home-library-populated.png` — 2-column deck tiles, mix of cover + title-only
+1. `home-library-populated.png` — 2-column deck tiles, mix of cover + title-only; nav Home · Search · Settings
 2. `home-library-empty.png` — empty private library + primary create
 3. `home-tile-cover.png` / `home-tile-title-only.png` — isolated tile component states
-4. `deck-setup.png` — name, public/private radio, cover picker, **live Home-tile preview**
-5. `deck-edit-canvas.png` — airy freestyle surface + insert-text-field row
+4. `deck-setup.png` — **full screen**: name, public/private radio, cover picker, **live Home-tile preview**
+5. `deck-edit-canvas.png` — **full screen** airy freestyle surface + insert-text-field row
 6. `card-flip-front.png` / `card-flip-back.png` — flip affordance (schema deferred)
-7. `tab-bar.png` — floating Home / Search / third tab mapping
-8. `tokens-sheet.png` — spacing, radius, tile gutters, nav elevation (after world lock)
+7. `tab-bar.png` — floating Home / Search / Settings
+8. `tokens-sheet.png` — deferred until implementation locks spacing numbers
+
+See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
 
 ## Do not invent yet
 

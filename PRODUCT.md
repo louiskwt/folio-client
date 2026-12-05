@@ -40,11 +40,21 @@ Confirmed product direction (UI and planning must assume these are real):
 - Deck editing becomes freer and airier: insert a text/editing field row for card content; cards can **flip** (front/back). Card data-model details are deferred; UI must not invent a conflicting schema.
 - Shared discovery of public decks is a **real near-term promise**; Home remains private library first. Discovery surfaces come next, not instead of the private grid.
 
+Confirmed navigation and chrome:
+
+- Floating bottom nav: **Home** (private library), **Search**, **Settings**.
+- Blank-deck setup and card editing are **full screens** (not sheets).
+
+Workflow preference (owner):
+
+- **UI appearance** (screens, layout, visual polish) is **comp-first**.
+- **Feature behavior** (e.g. what happens when a card/tile is tapped, practice rules, persistence) is **code-first**.
+
 Open / deferred:
 
-- Exact bottom-nav destinations beyond Home (Search / profile-or-saved mapping).
 - Where cover images are stored and how public decks sync.
 - Whether practice/export chrome changes in this redesign pass.
+- Search tab contents beyond finding decks/seeds.
 
 ## Brand Commitments
 
