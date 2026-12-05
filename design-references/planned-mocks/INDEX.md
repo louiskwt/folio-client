@@ -2,24 +2,25 @@
 
 Confirmed brief comps for Folio redesign. Feature behavior (tap routes, persistence) stays code-first and is not specified by these images.
 
+## Pass 1 — library + card edit
+
 | File | Screen / state |
 | --- | --- |
-| `home-library-populated.jpg` | Private library, 2-col masonry, Home · Search · Settings |
+| `home-library-populated.jpg` | Private library masonry |
 | `home-library-empty.jpg` | Empty library + New deck |
-| `home-tile-cover.jpg` | Deck tile with cover |
-| `home-tile-title-only.jpg` | Deck tile, title centered, no cover |
-| `deck-setup.jpg` | Full-screen new deck: name, visibility, cover, live tile preview |
-| `deck-edit-canvas.jpg` | **Card edit** as a notes page (no card chrome while editing); bottom toolbar; Preview + Save |
-| `card-flip-front.jpg` | **Preview** front face (opened from Preview, not the editor canvas) |
-| `card-flip-back.jpg` | **Preview** back face |
+| `home-tile-cover.jpg` / `home-tile-title-only.jpg` | Tile states |
+| `deck-setup.jpg` | New deck + live tile preview |
+| `deck-edit-canvas.jpg` | Card edit as notes page + bottom toolbar |
+| `card-flip-front.jpg` / `card-flip-back.jpg` | Preview flip faces |
 | `tab-bar.jpg` | Floating nav detail |
 
-`tokens-sheet` deferred until implementation locks spacing numbers.
+## Pass 2 — discovery + profile + fields
 
-Pinned structure: owner Pinterest Saved layout + Folio deck vocabulary. Incumbent dark palette (`#000` / surface `#16181c` / slate accents) and Bricolage-like geometric sans.
+| File | Screen / state |
+| --- | --- |
+| `search-discovery-empty.jpg` | Discovery Search: seed chips only, empty masonry ghost, no private list |
+| `home-with-profile.jpg` | Home with avatar · name · streak above shelf; no settings FAB |
+| `deck-fields-collapsed.jpg` | Deck hub Fields summary collapsed |
+| `deck-fields-front-tab.jpg` | Fields expanded: Front \| Back tabs, Heading/Body text slots, drag handles |
 
-**Tile shape:** deck tiles are **rectangular portrait** (taller than wide), modest corner radius — not near-square squircles.
-
-**Home chrome:** Folio + add only; **Search is tab-only** (no header search).
-
-**Card edit:** notes-page canvas; insert + Front/Back in a **bottom toolbar**; tall 3:4 card only in **Preview**; flip by **tap** (subtle hint), not a Flip button.
+Pinned: rectangular portrait tiles; Search tab-only on Home; tap-to-flip preview; Fields collapsed-by-default with Front/Back structure (text type for now).
