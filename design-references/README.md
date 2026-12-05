@@ -18,8 +18,8 @@ Comps land under `planned-mocks/` (names stable for handoff). UI work is **comp-
 2. `home-library-empty.png` — empty private library + primary create
 3. `home-tile-cover.png` / `home-tile-title-only.png` — isolated tile component states
 4. `deck-setup.png` — **full screen**: name, public/private radio, cover picker, **live Home-tile preview**
-5. `deck-edit-canvas.png` — **full screen** airy freestyle surface + insert-text-field row
-6. `card-flip-front.png` / `card-flip-back.png` — flip affordance (schema deferred)
+5. `deck-edit-canvas.jpg` — **full screen card edit** as notes page; bottom toolbar; Preview + Save
+6. `card-flip-front.jpg` / `card-flip-back.jpg` — **preview** flip faces (not shown while editing)
 7. `tab-bar.png` — floating Home / Search / Settings
 8. `tokens-sheet.png` — deferred until implementation locks spacing numbers
 
