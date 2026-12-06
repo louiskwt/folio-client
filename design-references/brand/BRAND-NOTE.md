@@ -1,6 +1,6 @@
 # Folio brand note — object mark
 
-Status: **direction locked** (2026-03-06). Exploration comps under `explorations/`. Pick one mark before production assets.
+Status: **system locked** (object mark, quiet craft). Metaphor explorations under `explorations/` — round 1 eliminated C/D; round 2 iterates A/B. Pick one mark before production assets.
 
 ## Jobs (v1)
 
