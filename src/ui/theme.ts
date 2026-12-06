@@ -182,6 +182,15 @@ function createStyles(colors: Palette) {
       color: colors.text,
       fontSize: 18,
     },
+    brandRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: 10,
+    },
+    brandMark: {
+      height: 28,
+      width: 28,
+    },
     brandTitle: {
       fontFamily: fonts.bold,
       color: colors.text,

@@ -3,7 +3,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { listDecks, type DeckSummary } from '@/db/decks';
@@ -13,6 +13,8 @@ import { DeckTile } from '@/ui/deck-tile';
 import { HomeProfile } from '@/ui/home-profile';
 import { IconButton } from '@/ui/icon-button';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
+
+const folioMark = require('../../../assets/images/folio-mark.png');
 
 function keyExtractor(item: DeckSummary) {
   return item.id;
@@ -90,7 +92,10 @@ export default function HomeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.homeHeader}>
-        <Text style={styles.brandTitle}>Folio</Text>
+        <View style={styles.brandRow} accessibilityRole="header">
+          <Image source={folioMark} style={styles.brandMark} accessibilityIgnoresInvertColors />
+          <Text style={styles.brandTitle}>Folio</Text>
+        </View>
         <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
       </View>
       <HomeProfile profile={profile} deckCount={decks.length} styles={styles} />

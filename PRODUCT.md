@@ -76,6 +76,7 @@ Open / deferred:
 - Keep deck/card vocabulary.
 - Incumbent app already uses **Bricolage Grotesque** and a folio-site-aligned light/dark palette in `src/ui/theme.ts`. Visual world decisions for the redesign are owned by new-work; do not treat the current compact list/editor chrome as the target look.
 - Binding layout references supplied by the owner: Pinterest-style private library grid + floating bottom nav (attached Saved/Home screenshots under design references).
+- **Mark:** A2b paper-fold v1 object mark (leaf with paper crease) — quiet craft; not a mascot. See `design-references/brand/BRAND-NOTE.md` and `DESIGN.md`.
 
 ## Evidence on Hand
 

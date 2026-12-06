@@ -6,6 +6,15 @@ Derived from shipped UI after the library revamp (comps in `design-references/pl
 
 **Operate** — task UI for private study decks on phone.
 
+## Brand mark
+
+- **System:** A2b paper-fold v1 object mark — botanical leaf with a clear paper crease (quiet craft). Not a mascot.
+- **Authority plate:** lavender `#c4c8ff` mark on black `#000000` app icon (`assets/images/icon.png`).
+- **In-app:** transparent mark (`assets/images/folio-mark.png`) + **Folio** wordmark (Bricolage) in the Home header.
+- **Mono / adaptive:** silhouette for Android monochrome; do not redraw as a face or stack of cards.
+- **Do not:** substitute Expo placeholders, invent a second logo, or promote a character into the dock icon.
+- Direction evidence: `design-references/brand/BRAND-NOTE.md`, locked comps in `design-references/brand/locked/`.
+
 ## Visual world
 
 - **Type:** Bricolage Grotesque (`400` / `600` / `700`) via `@expo-google-fonts/bricolage-grotesque`.
