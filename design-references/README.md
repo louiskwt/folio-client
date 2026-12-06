@@ -29,8 +29,9 @@ See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
 
 | File | Use as |
 | --- | --- |
-| `brand/BRAND-NOTE.md` | Locked jobs, tone, palette, metaphor, anti-goals, deferred character |
-| `brand/explorations/` | Mark comps for pick (fold / leaf stack family) — not shipping assets yet |
+| `brand/BRAND-NOTE.md` | Locked jobs, tone, palette, A2b metaphor, deferred character |
+| `brand/locked/` | Locked A2b comps (runtime assets under `assets/images/`) |
+| `brand/explorations/` | Archive of mark comps (A2b picked) |
 
 ## Do not invent yet
 
