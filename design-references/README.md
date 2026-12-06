@@ -25,8 +25,16 @@ Comps land under `planned-mocks/` (names stable for handoff). UI work is **comp-
 
 See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
 
+## Brand (object mark)
+
+| File | Use as |
+| --- | --- |
+| `brand/BRAND-NOTE.md` | Locked jobs, tone, palette, metaphor, anti-goals, deferred character |
+| `brand/explorations/` | Mark comps for pick (fold / leaf stack family) — not shipping assets yet |
+
 ## Do not invent yet
 
 - Public discovery feed layout (promised soon; Home stays private library)
 - Final card JSON / field graph
 - Cover storage / sync
+- Animal / coach mascot as primary brand (deferred; see brand note)
