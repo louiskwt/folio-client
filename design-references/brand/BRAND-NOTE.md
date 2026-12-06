@@ -55,4 +55,4 @@ When AI / interactive practice exists, an optional companion may appear in empty
 
 ## Exploration archive
 
-See `explorations/README.md`. B2 remains a valid *secondary illustration* language only if needed later — not a second logo.
+Rejected comps (A/B/C/D rounds, paper-fold v2/v3) were removed after lock. B2 leaf-stack stays a valid *secondary illustration* idea only if needed later — not a second logo.

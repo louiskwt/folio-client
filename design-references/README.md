@@ -30,8 +30,7 @@ See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
 | File | Use as |
 | --- | --- |
 | `brand/BRAND-NOTE.md` | Locked jobs, tone, palette, A2b metaphor, deferred character |
-| `brand/locked/` | Locked A2b comps (runtime assets under `assets/images/`) |
-| `brand/explorations/` | Archive of mark comps (A2b picked) |
+| `brand/locked/` | Locked A2b paper-fold v1 comps (runtime assets under `assets/images/`) |
 
 ## Do not invent yet
 
