@@ -1,6 +1,6 @@
 # Folio brand note — object mark
 
-Status: **A2b locked** (2026-03-06). Production assets in `assets/images/`. Locked comps in `locked/`.
+Status: **A2b paper-fold v1 locked** (2026-03-06). Production assets in `assets/images/`. Locked comps in `locked/`.
 
 ## Jobs (v1)
 
@@ -25,7 +25,7 @@ Not a coach, not a notification personality, not marketing mascot IP.
 
 **Object / tool mark** (Obsidian-class), not an animal mascot.
 
-**Locked metaphor:** A2b — botanical-paper leaf as folded folio. One silhouette that reads as leaf / folded page, legible small and as a monochrome header glyph.
+**Locked metaphor:** A2b paper-fold v1 — botanical leaf with a readable paper crease / thickness. One silhouette that reads as leaf / folded page, legible small and as a monochrome header glyph.
 
 ## Palette (from `src/ui/theme.ts`)
 
