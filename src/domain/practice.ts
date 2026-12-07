@@ -33,6 +33,27 @@ export function spellingMask(expected: string): string {
     .join('');
 }
 
+/** Readable type hint: `1 word | a _ _ _ _ _ _ _` (first letter per token, not middle dots). */
+export function typeHintLabel(expected: string): string {
+  const words = expected.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    return '';
+  }
+  const countLabel = `${words.length} ${words.length === 1 ? 'word' : 'words'}`;
+  const wordHints = words.map((word) => {
+    const chars = Array.from(word);
+    if (chars.length === 0) {
+      return '';
+    }
+    const [first, ...rest] = chars;
+    if (rest.length === 0) {
+      return first;
+    }
+    return `${first} ${rest.map(() => '_').join(' ')}`;
+  });
+  return `${countLabel} | ${wordHints.join(' | ')}`;
+}
+
 export function sessionHint(mode: Recipe['mode']): string {
   return mode === 'spelling'
     ? 'Spelling checks the answer field, letter for letter.'

@@ -5,7 +5,8 @@
 
 import { indexCards } from './deck';
 import { valuesForFields } from './fields';
-import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Verdict, Visibility } from './types';
+import { asRung } from './ladder';
+import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Rung, Verdict, Visibility } from './types';
 
 export type ExportFormat = 'folio' | 'markdown' | 'csv' | 'anki' | 'quizlet';
 
@@ -20,6 +21,7 @@ export type BuiltExport = {
 type FolioCardFile = {
   id: string;
   values: Record<string, string>;
+  rung: Rung;
 };
 
 type FolioFile = {
@@ -89,7 +91,7 @@ export function toFolioJson(deck: Deck): string {
     if (!card) {
       continue;
     }
-    cards.push({ id: card.id, values: valuesForFields(card.values, deck.fields) });
+    cards.push({ id: card.id, rung: card.rung, values: valuesForFields(card.values, deck.fields) });
   }
   const file: FolioFile = {
     format: 'folio',
@@ -183,6 +185,7 @@ function readAttempt(value: unknown, fallbackDeckId: string): Attempt {
     answerField: value.answerField,
     response: value.response,
     verdict: value.verdict as Verdict,
+    assisted: value.assisted === true,
     createdAt: value.createdAt,
   };
 }
@@ -200,7 +203,7 @@ function readCards(value: unknown, version: 1 | 2): Card[] {
     if (!values) {
       throw new Error('Not a Folio file.');
     }
-    cards.push({ id: item.id, values });
+    cards.push({ id: item.id, rung: asRung(item.rung), values });
   }
   return cards;
 }

@@ -1,8 +1,8 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
-// user_version starts at 0. A new file is created at version 4 (decks, cards, cover_uri, profile).
-// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile.
+// user_version starts at 0. A new file is created at version 5 (decks, cards, cover_uri, profile, rung).
+// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted.
 // Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS cards (
   id TEXT PRIMARY KEY NOT NULL,
   deck_id TEXT NOT NULL,
   position INTEGER NOT NULL,
-  "values" TEXT NOT NULL
+  "values" TEXT NOT NULL,
+  rung INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE INDEX IF NOT EXISTS cards_deck_position ON cards (deck_id, position);
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   answer_field TEXT NOT NULL,
   response TEXT NOT NULL,
   verdict TEXT NOT NULL,
+  assisted INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 
@@ -110,7 +112,7 @@ function migrate(db: SQLiteDatabase) {
     db.execSync(
       `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
     );
-    db.execSync('PRAGMA user_version = 4;');
+    db.execSync('PRAGMA user_version = 5;');
     return;
   }
   if (version < 2) {
@@ -134,6 +136,11 @@ CREATE TABLE IF NOT EXISTS profile (
       `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
     );
     db.execSync('PRAGMA user_version = 4;');
+  }
+  if (version < 5) {
+    db.execSync('ALTER TABLE cards ADD COLUMN rung INTEGER NOT NULL DEFAULT 1;');
+    db.execSync('ALTER TABLE attempts ADD COLUMN assisted INTEGER NOT NULL DEFAULT 0;');
+    db.execSync('PRAGMA user_version = 5;');
   }
 }
 

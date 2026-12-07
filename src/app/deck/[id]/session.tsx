@@ -1,68 +1,272 @@
-// Walks the card ids from getSessionPlan. Check and Show each append an attempt; Next does not.
-// A misses session keeps a card only when its newest verdict is "wrong", so a later Show takes that card out of the list.
+// Finite carousel. Skip and swipe advance without a verdict. Check scores the scaffold
+// and is the only control that moves the card's rung. Hint marks the showing assisted; flip does not reveal the answer.
 
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { checkResponse, sessionHint, spellingMask } from '@/domain';
-import { getCard, getSessionPlan, recordAttempt, type SessionPlan, type StoredCard } from '@/db/decks';
+import {
+  checkResponse,
+  contentForFace,
+  hintedChips,
+  nextRung,
+  nextTileHint,
+  scaffoldFor,
+  typeHintLabel,
+  type Scaffold,
+} from '@/domain';
+import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
 import { Button } from '@/ui/button';
+import { headerCtaItems } from '@/ui/header-cta';
 import { routeParam } from '@/ui/route-param';
-import { useAppStyles, usePalette } from '@/ui/theme';
+import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
-type FeedbackKind = 'idle' | 'right' | 'wrong' | 'shown' | 'note';
+type FeedbackKind = 'idle' | 'right' | 'wrong' | 'note';
 
 type Feedback = {
   kind: FeedbackKind;
   text: string;
 };
 
+const SWIPE_DISTANCE = 72;
+
 export default function SessionScreen() {
   const styles = useAppStyles();
-  const palette = usePalette();
   const { id: idParam } = useLocalSearchParams<{ id: string }>();
   const id = routeParam(idParam);
   const [plan, setPlan] = useState<SessionPlan | null>(null);
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
-  const [card, setCard] = useState<StoredCard | null>(null);
-  const [draft, setDraft] = useState('');
-  const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle', text: '' });
 
   useEffect(() => {
     const next = getSessionPlan(id);
     setPlan(next);
     setIndex(0);
-    setDraft('');
-    setFeedback({ kind: 'idle', text: next ? sessionHint(next.recipe.mode) : '' });
     setReady(true);
   }, [id]);
 
-  useEffect(() => {
-    const cardId = plan?.cardIds[index];
-    setCard(cardId ? getCard(cardId) : null);
-  }, [index, plan]);
+  const advance = useCallback(() => {
+    setIndex((current) => current + 1);
+  }, []);
 
-  const onChangeDraft = useCallback(
-    (value: string) => {
-      setDraft(value);
-      setFeedback((current) => {
-        if (current.kind === 'right' || current.kind === 'wrong') {
-          return { kind: 'idle', text: plan ? sessionHint(plan.recipe.mode) : '' };
-        }
-        return current;
-      });
-    },
-    [plan],
+  const goBack = useCallback(() => {
+    router.back();
+  }, []);
+
+  const count = plan?.items.length ?? 0;
+  const ended = ready && plan != null && count > 0 && index >= count;
+  const title = 'Session';
+  const item = plan && index < count ? plan.items[index] : undefined;
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title,
+          headerBackButtonDisplayMode: 'minimal',
+          unstable_headerRightItems: ended ? () => headerCtaItems('Done', goBack) : () => [],
+        }}
+      />
+      {!ready ? (
+        <View style={styles.screen} />
+      ) : !plan ? (
+        <View style={styles.screen}>
+          <View style={styles.listContent}>
+            <Text style={styles.body}>This deck is not on the phone.</Text>
+          </View>
+        </View>
+      ) : count === 0 ? (
+        <View style={styles.screen}>
+          <View style={styles.sessionContent}>
+            <Text style={styles.body}>
+              {plan.reviewMisses
+                ? 'No misses on this deck. Review only includes cards whose latest attempt was wrong.'
+                : 'This deck has no cards yet.'}
+            </Text>
+            <Button label="Back" onPress={goBack} styles={styles} />
+          </View>
+        </View>
+      ) : ended ? (
+        <View style={styles.screen}>
+          <View style={styles.sessionEnd}>
+            <Text style={styles.sessionEndTitle}>End of session</Text>
+            <Text style={styles.sessionEndMeta}>
+              {count} {count === 1 ? 'card' : 'cards'} in this run
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Done"
+              onPress={goBack}
+              style={({ pressed }) => [styles.sessionDone, pressed ? styles.sessionDonePressed : undefined]}
+            >
+              <Text style={styles.sessionDoneText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : item ? (
+        <CardShowing
+          key={item.id}
+          deckId={id}
+          item={item}
+          plan={plan}
+          progress={{ current: index + 1, total: count }}
+          styles={styles}
+          onAdvance={advance}
+        />
+      ) : (
+        <View style={styles.screen} />
+      )}
+    </>
   );
+}
 
-  const onCheck = useCallback(() => {
-    if (!plan || !card) {
+function SessionProgress({
+  current,
+  total,
+  styles,
+}: {
+  current: number;
+  total: number;
+  styles: AppStyles;
+}) {
+  const fraction = total > 0 ? Math.min(1, current / total) : 0;
+  return (
+    <View style={styles.sessionProgressBlock} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: current }}>
+      <View style={styles.sessionProgressRow}>
+        <Text style={styles.meta}>Progress</Text>
+        <Text style={styles.meta}>
+          {current} / {total}
+        </Text>
+      </View>
+      <View style={styles.sessionProgressTrack}>
+        <View style={[styles.sessionProgressFill, { width: `${fraction * 100}%` }]} />
+      </View>
+    </View>
+  );
+}
+
+function CardShowing({
+  deckId,
+  item,
+  plan,
+  progress,
+  styles,
+  onAdvance,
+}: {
+  deckId: string;
+  item: SessionItem;
+  plan: SessionPlan;
+  progress: { current: number; total: number };
+  styles: AppStyles;
+  onAdvance: () => void;
+}) {
+  const palette = usePalette();
+  const answer = item.values[plan.recipe.answerField] ?? '';
+  const scaffold = useMemo(
+    () =>
+      scaffoldFor({
+        rung: item.rung,
+        answer,
+        pool: plan.answerPool,
+        cardId: item.id,
+        mode: plan.recipe.mode,
+      }),
+    [answer, item.id, item.rung, plan.answerPool, plan.recipe.mode],
+  );
+  const front = useMemo(
+    () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
+    [item.values, plan.fields, plan.recipe],
+  );
+  const [draft, setDraft] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [options, setOptions] = useState(() => (scaffold.kind === 'chips' ? scaffold.options : []));
+  const [placed, setPlaced] = useState<(string | null)[]>(() =>
+    scaffold.kind === 'tiles' ? initialPlaced(scaffold) : [],
+  );
+  const [bank, setBank] = useState<string[]>(() => (scaffold.kind === 'tiles' ? scaffold.bank : []));
+  const [assisted, setAssisted] = useState(false);
+  const [hintUsed, setHintUsed] = useState(false);
+  const [showMask, setShowMask] = useState(false);
+  const [scored, setScored] = useState(false);
+  const [rungNow, setRungNow] = useState(item.rung);
+  const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle', text: '' });
+
+  const translateX = useSharedValue(0);
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX([-24, 24])
+        .failOffsetY([-18, 18])
+        .onUpdate((event) => {
+          translateX.value = event.translationX;
+        })
+        .onEnd((event) => {
+          if (event.translationX <= -SWIPE_DISTANCE) {
+            translateX.value = 0;
+            runOnJS(onAdvance)();
+          } else {
+            translateX.value = withSpring(0, { damping: 22, stiffness: 260 });
+          }
+        }),
+    [onAdvance, translateX],
+  );
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
+  const clearScore = useCallback(() => {
+    setFeedback((current) => (current.kind === 'right' || current.kind === 'wrong' ? { kind: 'idle', text: '' } : current));
+  }, []);
+
+  const onHint = useCallback(() => {
+    if (hintUsed) {
       return;
     }
-    const expected = card.values[plan.recipe.answerField] ?? '';
-    const result = checkResponse(draft, expected, plan.recipe);
+    setHintUsed(true);
+    setAssisted(true);
+    if (scaffold.kind === 'chips') {
+      const next = hintedChips(options, scaffold.answer);
+      setOptions(next);
+      if (selected && !next.includes(selected)) {
+        setSelected(null);
+      }
+      return;
+    }
+    if (scaffold.kind === 'tiles') {
+      const hint = nextTileHint(scaffold.tokens, scaffold.hidden, placed);
+      if (!hint) {
+        return;
+      }
+      setPlaced((current) => {
+        const next = current.slice();
+        next[hint.index] = hint.word;
+        return next;
+      });
+      setBank((words) => withoutIndex(words, words.indexOf(hint.word)));
+      return;
+    }
+    setShowMask(true);
+  }, [hintUsed, options, placed, scaffold, selected]);
+
+  const onCheck = useCallback(() => {
+    const response = responseFor(scaffold, selected, placed, draft);
+    if (!response) {
+      setFeedback({
+        kind: 'note',
+        text:
+          scaffold.kind === 'chips'
+            ? 'Pick a response first.'
+            : scaffold.kind === 'tiles'
+              ? 'Fill the blanks first.'
+              : 'Type a response first.',
+      });
+      return;
+    }
+    const expected = scaffold.kind === 'tiles' ? scaffold.tokens.join(' ') : scaffold.answer;
+    const result = checkResponse(response, expected, plan.recipe);
     if (!result.ok) {
       setFeedback({
         kind: 'note',
@@ -70,133 +274,314 @@ export default function SessionScreen() {
       });
       return;
     }
+    const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted);
     recordAttempt({
-      deckId: id,
-      cardId: card.id,
+      deckId,
+      cardId: item.id,
       mode: plan.recipe.mode,
       promptField: plan.recipe.promptField,
       answerField: plan.recipe.answerField,
-      response: draft,
+      response,
       verdict: result.verdict,
+      assisted,
+      rung: written,
     });
+    setRungNow(written);
+    setScored(true);
+    if (result.verdict === 'wrong') {
+      setAssisted(true);
+    }
     setFeedback({
       kind: result.verdict,
-      text:
-        result.verdict === 'right' ? 'Matched.' : `Recorded as a miss. The response is "${result.expected}".`,
+      text: result.verdict === 'right' ? 'Correct ✅' : `The response is "${scaffold.answer.trim()}".`,
     });
-  }, [card, draft, id, plan]);
+  }, [assisted, deckId, draft, item.id, placed, plan.recipe, rungNow, scaffold, scored, selected]);
 
-  const onShow = useCallback(() => {
-    if (!plan || !card) {
-      return;
-    }
-    const expected = card.values[plan.recipe.answerField] ?? '';
-    recordAttempt({
-      deckId: id,
-      cardId: card.id,
-      mode: plan.recipe.mode,
-      promptField: plan.recipe.promptField,
-      answerField: plan.recipe.answerField,
-      response: draft,
-      verdict: 'shown',
-    });
-    setFeedback({
-      kind: 'shown',
-      text: `Shown, and not scored. The response is "${expected}".`,
-    });
-  }, [card, draft, id, plan]);
+  const placeWord = useCallback(
+    (bankIndex: number) => {
+      const word = bank[bankIndex];
+      const hole = placed.indexOf(null);
+      if (!word || hole < 0) {
+        return;
+      }
+      const next = placed.slice();
+      next[hole] = word;
+      setPlaced(next);
+      setBank(withoutIndex(bank, bankIndex));
+      clearScore();
+    },
+    [bank, clearScore, placed],
+  );
 
-  const onNext = useCallback(() => {
-    setDraft('');
-    setFeedback({ kind: 'idle', text: plan ? sessionHint(plan.recipe.mode) : '' });
-    setIndex((current) => current + 1);
-  }, [plan]);
+  const returnWord = useCallback(
+    (tokenIndex: number) => {
+      if (scaffold.kind !== 'tiles' || !scaffold.hidden.includes(tokenIndex)) {
+        return;
+      }
+      const word = placed[tokenIndex];
+      if (!word) {
+        return;
+      }
+      const next = placed.slice();
+      next[tokenIndex] = null;
+      setPlaced(next);
+      setBank((words) => [...words, word]);
+      clearScore();
+    },
+    [clearScore, placed, scaffold],
+  );
 
-  const goBack = useCallback(() => {
-    router.back();
-  }, []);
-
-  if (!ready) {
-    return <View style={styles.screen} />;
-  }
-
-  if (!plan) {
-    return (
-      <View style={styles.screen}>
-        <View style={styles.listContent}>
-          <Text style={styles.body}>This deck is not on the phone.</Text>
-        </View>
-      </View>
-    );
-  }
-
-  if (plan.cardIds.length === 0) {
-    return (
-      <View style={styles.screen}>
-        <View style={styles.sessionContent}>
-          <Text style={styles.body}>
-            {plan.reviewMisses
-              ? 'No misses on this deck. Review only includes cards whose latest attempt was wrong.'
-              : 'This deck has no cards yet.'}
-          </Text>
-          <Button label="Back" onPress={goBack} styles={styles} />
-        </View>
-      </View>
-    );
-  }
-
-  if (index >= plan.cardIds.length) {
-    return (
-      <View style={styles.screen}>
-        <View style={styles.sessionContent}>
-          <Text style={styles.body}>End of the deck.</Text>
-          <Button label="Done" kind="primary" onPress={goBack} styles={styles} />
-        </View>
-      </View>
-    );
-  }
-
-  if (!card) {
-    return <View style={styles.screen} />;
-  }
-
-  const prompt = card.values[plan.recipe.promptField]?.trim() || 'The prompt field is empty.';
-  const expected = card.values[plan.recipe.answerField] ?? '';
-  const isLast = index >= plan.cardIds.length - 1;
+  const hidden = scaffold.kind === 'tiles' ? new Set(scaffold.hidden) : null;
   const feedbackStyle =
     feedback.kind === 'right' ? styles.feedbackGood : feedback.kind === 'wrong' ? styles.feedbackBad : styles.meta;
+  const levelName = scaffold.kind === 'chips' ? 'chips' : scaffold.kind === 'tiles' ? 'tiles' : 'type';
+  const typeSingleWord =
+    scaffold.kind === 'type' && answer.trim().split(/\s+/).filter(Boolean).length === 1;
+  const scoredRight = scored && feedback.kind === 'right';
+  const scoredWrong = scored && feedback.kind === 'wrong';
+
+  const onCheckFab = useCallback(() => {
+    if (scoredRight || scoredWrong) {
+      onAdvance();
+      return;
+    }
+    onCheck();
+  }, [onAdvance, onCheck, scoredRight, scoredWrong]);
 
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.sessionContent}
+      contentContainerStyle={styles.sessionStage}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.meta}>
-        Card {index + 1} of {plan.cardIds.length}
-        {plan.reviewMisses ? ' · Misses' : ''}
-      </Text>
-      <Text style={styles.label}>{plan.recipe.mode === 'spelling' ? 'Spell the answer' : 'Respond'}</Text>
-      <Text style={styles.prompt}>{prompt}</Text>
-      {plan.recipe.mode === 'spelling' && expected ? <Text style={styles.mask}>{spellingMask(expected)}</Text> : null}
-      <TextInput
-        value={draft}
-        onChangeText={onChangeDraft}
-        style={styles.input}
-        placeholder={plan.recipe.mode === 'spelling' ? 'Type the spelling' : 'Type the response'}
-        placeholderTextColor={palette.secondary}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="off"
-        onSubmitEditing={onCheck}
-      />
-      <View style={styles.buttonRow}>
-        <Button label="Check" kind="primary" onPress={onCheck} styles={styles} />
-        <Button label="Show response" onPress={onShow} styles={styles} />
-        <Button label={isLast ? 'Done' : 'Next'} onPress={isLast ? goBack : onNext} styles={styles} />
+      <SessionProgress current={progress.current} total={progress.total} styles={styles} />
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.sessionCard, animatedStyle]}>
+          <View>
+            <View style={styles.faceBadge}>
+              <Text style={styles.faceBadgeText}>Front</Text>
+            </View>
+            <Text style={styles.rungLabel}>
+              Level {item.rung} · {levelName}
+            </Text>
+            <Text style={styles.sessionPrompt}>{front.primary}</Text>
+          </View>
+          {scaffold.kind === 'chips' ? (
+            <>
+              <Text style={styles.chipPrompt}>Pick the {plan.recipe.answerField}.</Text>
+              <View style={styles.chipWrap}>
+                {options.map((option) => (
+                  <Chip
+                    key={option}
+                    label={option}
+                    selected={selected === option}
+                    styles={styles}
+                    onPress={() => {
+                      setSelected(option);
+                      clearScore();
+                    }}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+          {scaffold.kind === 'tiles' && hidden ? (
+            <View style={styles.tileStack}>
+              <View style={styles.chipWrap}>
+                {scaffold.tokens.map((token, tokenIndex) => {
+                  const filled = placed[tokenIndex];
+                  if (hidden.has(tokenIndex) && !filled) {
+                    return <View key={`blank-${tokenIndex}`} style={styles.tileBlank} />;
+                  }
+                  if (hidden.has(tokenIndex) && filled) {
+                    return (
+                      <Pressable
+                        key={`filled-${tokenIndex}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${filled}`}
+                        onPress={() => returnWord(tokenIndex)}
+                        style={styles.tileBlankFilled}
+                      >
+                        <Text style={styles.chipLabel}>{filled}</Text>
+                      </Pressable>
+                    );
+                  }
+                  return (
+                    <View key={`given-${tokenIndex}`} style={styles.tileBlankFilled}>
+                      <Text style={styles.chipLabel}>{token}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <View style={styles.chipWrap}>
+                {bank.map((word, bankIndex) => (
+                  <Chip
+                    key={`${word}-${bankIndex}`}
+                    label={word}
+                    selected={false}
+                    styles={styles}
+                    onPress={() => placeWord(bankIndex)}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {scaffold.kind === 'type' ? (
+            <>
+              {showMask && answer ? <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text> : null}
+              <TextInput
+                value={draft}
+                onChangeText={(value) => {
+                  setDraft(value);
+                  clearScore();
+                }}
+                style={styles.sessionInput}
+                placeholder="Type the response"
+                placeholderTextColor={palette.secondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                onSubmitEditing={typeSingleWord && !scored ? onCheck : undefined}
+              />
+            </>
+          ) : null}
+          {feedback.text ? <Text style={[feedbackStyle, styles.sessionFeedback]}>{feedback.text}</Text> : null}
+        </Animated.View>
+      </GestureDetector>
+      <View style={styles.sessionFabRow}>
+        <Fab
+          label="Skip"
+          symbol="xmark"
+          fallback="×"
+          tint={palette.text}
+          circleStyle={styles.sessionFabCircle}
+          styles={styles}
+          onPress={onAdvance}
+        />
+        <Fab
+          label="Hint"
+          symbol="lightbulb"
+          fallback="💡"
+          tint={palette.text}
+          circleStyle={[styles.sessionFabCircle, hintUsed ? styles.sessionFabCirclePressed : undefined]}
+          styles={styles}
+          onPress={onHint}
+        />
+        <Fab
+          label={scoredRight || scoredWrong ? 'Next' : 'Check'}
+          symbol={scoredRight || scoredWrong ? 'arrow.right' : 'checkmark'}
+          fallback={scoredRight || scoredWrong ? '→' : '✓'}
+          tint={
+            scoredRight
+              ? palette.background
+              : scoredWrong
+                ? palette.background
+                : palette.tabActiveText
+          }
+          circleStyle={[
+            styles.sessionFabCircle,
+            scoredRight
+              ? styles.sessionFabCircleGood
+              : scoredWrong
+                ? styles.sessionFabCircleBad
+                : styles.sessionFabCircleCheck,
+          ]}
+          styles={styles}
+          onPress={onCheckFab}
+        />
       </View>
-      <Text style={feedbackStyle}>{feedback.text}</Text>
     </ScrollView>
   );
+}
+
+function Chip({
+  label,
+  selected,
+  onPress,
+  styles,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  styles: AppStyles;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.chip, selected ? styles.chipSelected : undefined]}
+    >
+      <Text style={[styles.chipLabel, selected ? styles.chipLabelSelected : undefined]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Fab({
+  label,
+  symbol,
+  fallback,
+  tint,
+  circleStyle,
+  styles,
+  onPress,
+}: {
+  label: string;
+  symbol: 'xmark' | 'lightbulb' | 'checkmark' | 'arrow.right';
+  fallback: string;
+  tint: string;
+  circleStyle: StyleProp<ViewStyle>;
+  styles: AppStyles;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.sessionFab}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => [circleStyle, pressed ? styles.sessionFabCirclePressed : undefined]}
+      >
+        <SymbolView
+          name={symbol}
+          size={22}
+          tintColor={tint}
+          fallback={<Text style={{ color: tint, fontSize: 20 }}>{fallback}</Text>}
+        />
+      </Pressable>
+      <Text style={styles.sessionFabLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function initialPlaced(scaffold: Extract<Scaffold, { kind: 'tiles' }>): (string | null)[] {
+  const hidden = new Set(scaffold.hidden);
+  return scaffold.tokens.map((token, index) => (hidden.has(index) ? null : token));
+}
+
+function responseFor(
+  scaffold: Scaffold,
+  selected: string | null,
+  placed: readonly (string | null)[],
+  draft: string,
+): string | null {
+  if (scaffold.kind === 'chips') {
+    return selected && selected.trim() ? selected : null;
+  }
+  if (scaffold.kind === 'tiles') {
+    if (placed.some((cell) => !cell)) {
+      return null;
+    }
+    return placed.join(' ');
+  }
+  return draft.trim() ? draft : null;
+}
+
+function withoutIndex(words: string[], index: number): string[] {
+  if (index < 0) {
+    return words;
+  }
+  return words.slice(0, index).concat(words.slice(index + 1));
 }

@@ -35,6 +35,7 @@ const briefRows = [
 const indexed = indexCards(
   briefRows.map((values, index) => ({
     id: `card-${index + 1}`,
+    rung: index === 0 ? 2 : 1,
     values: index === 0 ? { ...values, example: 'Line one\nline\ttwo' } : values,
   })),
 );
@@ -59,6 +60,7 @@ const deck: Deck = {
       answerField: 'headword',
       response: 'Advocate',
       verdict: 'right',
+      assisted: true,
       createdAt: 10,
     },
   ],
@@ -74,6 +76,8 @@ describe('exporters', () => {
     expect(parsed.attempts).toEqual(deck.attempts);
     expect(parsed.order).toEqual(deck.order);
     expect(parsed.cards.get('card-1')?.values.example).toBe('Line one\nline\ttwo');
+    expect(parsed.cards.get('card-1')?.rung).toBe(2);
+    expect(parsed.cards.get('card-2')?.rung).toBe(1);
     expect(parsed.fields).toEqual(deck.fields);
     expect(toFolioJson(deck)).toContain('"version": 2');
   });
@@ -110,7 +114,13 @@ describe('exporters', () => {
     );
     expect(parsed.id).toBe('piece-1');
     expect(parsed.cards.get('row-1')?.values).toEqual({ headword: 'advocate', sense: 'support' });
-    expect(parsed.attempts[0]).toMatchObject({ deckId: 'piece-1', cardId: 'row-1', verdict: 'right' });
+    expect(parsed.cards.get('row-1')?.rung).toBe(1);
+    expect(parsed.attempts[0]).toMatchObject({
+      deckId: 'piece-1',
+      cardId: 'row-1',
+      verdict: 'right',
+      assisted: false,
+    });
   });
 
   it('writes Anki headers and keeps every field on one line', () => {
@@ -140,7 +150,7 @@ describe('exporters', () => {
 
   it('quotes CSV cells that contain commas or quotes', () => {
     const quotedCards = indexCards([
-      { id: 'card-q', values: { example: 'say "hello", friend', headword: 'advocate' } },
+      { id: 'card-q', rung: 1, values: { example: 'say "hello", friend', headword: 'advocate' } },
     ]);
     const quoted: Deck = {
       ...deck,

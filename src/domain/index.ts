@@ -17,8 +17,10 @@ export {
   valuesForFields,
 } from './fields';
 export { buildExport, exportBaseName, flattenLineCell, parseFolioJson, quizletCard, toAnki, toCsv, toFolioJson, toMarkdown, toQuizlet } from './export';
-export { checkResponse, recipeIsPracticable, sessionHint, spellingMask } from './practice';
+export { asRung, hintedChips, nextRung, nextTileHint, scaffoldFor } from './ladder';
+export { checkResponse, recipeIsPracticable, sessionHint, spellingMask, typeHintLabel } from './practice';
 export { DEFAULT_FIELDS, DEFAULT_RECIPE } from './types';
+export type { Scaffold } from './ladder';
 export type { CardFace, FaceContent } from './faces';
-export type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Verdict, Visibility } from './types';
+export type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Rung, Verdict, Visibility } from './types';
 export type { BuiltExport, ExportFormat } from './export';
