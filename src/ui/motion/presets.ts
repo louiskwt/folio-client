@@ -60,6 +60,19 @@ export function runCelebrateScale(effectScale: SharedValue<number>, reduced: boo
   );
 }
 
+export function runVerdictPop(scale: SharedValue<number>, reduced: boolean) {
+  cancelAnimation(scale);
+  if (reduced) {
+    scale.value = 1;
+    return;
+  }
+  const half = Math.round(motion.verdictPopMs / 2);
+  scale.value = withSequence(
+    withTiming(motion.verdictPopPeak, { duration: half, easing: easeOut }),
+    withTiming(1, { duration: half, easing: easeOut }),
+  );
+}
+
 export function runFabPop(scale: SharedValue<number>, reduced: boolean) {
   cancelAnimation(scale);
   if (reduced) {

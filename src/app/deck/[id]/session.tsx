@@ -3,8 +3,18 @@
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Dimensions, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Dimensions,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -37,6 +47,7 @@ import {
   runExit,
   runFabPop,
   runShake,
+  runVerdictPop,
   springSnap,
   useReducedMotion,
 } from '@/ui/motion';
@@ -235,6 +246,7 @@ function CardShowing({
   const [tileDragging, setTileDragging] = useState(false);
   const [burstVisible, setBurstVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const slideX = useSharedValue(0);
   const cardOpacity = useSharedValue(1);
@@ -242,6 +254,7 @@ function CardShowing({
   const effectScale = useSharedValue(1);
   const noteShakeX = useSharedValue(0);
   const checkFabScale = useSharedValue(1);
+  const verdictPopScale = useSharedValue(1);
 
   useEffect(() => {
     slideX.value = 0;
@@ -250,10 +263,15 @@ function CardShowing({
     effectScale.value = 1;
     noteShakeX.value = 0;
     checkFabScale.value = 1;
+    verdictPopScale.value = 1;
     setBurstVisible(false);
     setExiting(false);
     runEnter(slideX, cardOpacity, reducedMotion);
-  }, [item.id, cardOpacity, checkFabScale, effectScale, effectX, noteShakeX, reducedMotion, slideX]);
+  }, [item.id, cardOpacity, checkFabScale, effectScale, effectX, noteShakeX, reducedMotion, slideX, verdictPopScale]);
+
+  const scrollVerdictIntoView = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, []);
 
   const advanceAnimated = useCallback(() => {
     if (exiting) {
@@ -293,6 +311,7 @@ function CardShowing({
   const clearScore = useCallback(() => {
     setBurstVisible(false);
     resetMotionValues(effectX, effectScale);
+    verdictPopScale.value = 1;
     noteShakeX.value = 0;
     setFeedback((current) => {
       if (current.kind === 'right' || current.kind === 'wrong') {
@@ -301,7 +320,7 @@ function CardShowing({
       return current;
     });
     setScored(false);
-  }, [effectScale, effectX, noteShakeX]);
+  }, [effectScale, effectX, noteShakeX, verdictPopScale]);
 
   const onHint = useCallback(() => {
     if (hintUsed) {
@@ -349,6 +368,7 @@ function CardShowing({
             : 'Type a response first.';
       setFeedback({ kind: 'note', text: noteText });
       runShake(noteShakeX, motion.noteShakeAmplitude, reducedMotion);
+      scrollVerdictIntoView();
       return;
     }
     const expected = scaffold.kind === 'tiles' ? scaffold.tokens.join(' ') : scaffold.answer;
@@ -359,6 +379,7 @@ function CardShowing({
         text: result.reason === 'empty' ? 'Type a response first.' : 'Pick a different answer field.',
       });
       runShake(noteShakeX, motion.noteShakeAmplitude, reducedMotion);
+      scrollVerdictIntoView();
       return;
     }
     const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted, answer);
@@ -382,6 +403,7 @@ function CardShowing({
       kind: result.verdict,
       text: result.verdict === 'right' ? '' : `The response is "${scaffold.answer.trim()}".`,
     });
+    scrollVerdictIntoView();
   }, [
     answer,
     assisted,
@@ -396,6 +418,7 @@ function CardShowing({
     rungNow,
     scaffold,
     scored,
+    scrollVerdictIntoView,
     selected,
   ]);
 
@@ -404,11 +427,13 @@ function CardShowing({
       setBurstVisible(true);
       runCelebrateScale(effectScale, reducedMotion);
       runFabPop(checkFabScale, reducedMotion);
+      runVerdictPop(verdictPopScale, reducedMotion);
       const timer = setTimeout(() => setBurstVisible(false), motion.burstMs + 80);
       return () => clearTimeout(timer);
     }
     if (feedback.kind === 'wrong') {
       runShake(effectX, motion.shakeAmplitude, reducedMotion);
+      runVerdictPop(verdictPopScale, reducedMotion);
       return;
     }
     if (feedback.kind === 'note' && feedback.text) {
@@ -422,6 +447,7 @@ function CardShowing({
     feedback.text,
     noteShakeX,
     reducedMotion,
+    verdictPopScale,
   ]);
 
   const placeClozeWord = useCallback(
@@ -509,6 +535,7 @@ function CardShowing({
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.screen}
       contentContainerStyle={styles.sessionStage}
       keyboardShouldPersistTaps="handled"
@@ -524,6 +551,24 @@ function CardShowing({
           {scoredWrong ? (
             <View style={[styles.sessionCardWash, { backgroundColor: palette.dangerWash }]} />
           ) : null}
+          <SessionVerdict
+            kind={feedback.kind}
+            text={
+              feedback.kind === 'note'
+                ? feedback.text
+                : feedback.kind === 'wrong'
+                  ? feedback.text
+                  : feedback.kind === 'right'
+                    ? 'Correct'
+                    : ''
+            }
+            styles={styles}
+            noteShakeX={noteShakeX}
+            verdictPopScale={verdictPopScale}
+            showBurst={burstVisible}
+            placement="top"
+          />
+          <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
           <FlipCard
             cardStyle={styles.sessionFlipInner}
             flipHeader={
@@ -640,22 +685,6 @@ function CardShowing({
               </>
             }
           />
-          <SessionVerdict
-            kind={feedback.kind}
-            text={
-              feedback.kind === 'note'
-                ? feedback.text
-                : feedback.kind === 'wrong'
-                  ? feedback.text
-                  : feedback.kind === 'right'
-                    ? 'Correct'
-                    : ''
-            }
-            styles={styles}
-            noteShakeX={noteShakeX}
-            showBurst={burstVisible}
-          />
-          <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
         </Animated.View>
       </GestureDetector>
       <View style={styles.sessionFabRow}>

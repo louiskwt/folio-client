@@ -9,7 +9,7 @@ import Animated, {
 
 import { easeOut, motion, useReducedMotion } from '@/ui/motion';
 
-const MARK_COUNT = 8;
+const MARK_COUNT = 12;
 
 type CelebrateBurstProps = {
   active: boolean;
@@ -18,16 +18,6 @@ type CelebrateBurstProps = {
 
 export function CelebrateBurst({ active, colors }: CelebrateBurstProps) {
   const reduced = useReducedMotion();
-  const seeds = useMemo(
-    () =>
-      Array.from({ length: MARK_COUNT }, (_, index) => ({
-        angle: (index / MARK_COUNT) * Math.PI * 2,
-        color: colors[index % 2],
-        delay: index * 28,
-        distance: 28 + (index % 3) * 10,
-      })),
-    [colors],
-  );
 
   if (!active || reduced) {
     return null;
@@ -35,8 +25,15 @@ export function CelebrateBurst({ active, colors }: CelebrateBurstProps) {
 
   return (
     <View style={styles.host} pointerEvents="none">
-      {seeds.map((seed, index) => (
-        <BurstMark key={index} {...seed} />
+      {Array.from({ length: MARK_COUNT }, (_, index) => (
+        <BurstMark
+          key={index}
+          angle={(index / MARK_COUNT) * Math.PI * 2}
+          color={colors[index % 2]}
+          delay={index * 22}
+          distance={36 + (index % 4) * 14}
+          size={index % 3 === 0 ? 12 : 9}
+        />
       ))}
     </View>
   );
@@ -47,11 +44,13 @@ function BurstMark({
   color,
   delay,
   distance,
+  size,
 }: {
   angle: number;
   color: string;
   delay: number;
   distance: number;
+  size: number;
 }) {
   const progress = useSharedValue(0);
 
@@ -68,8 +67,10 @@ function BurstMark({
     const dx = Math.cos(angle) * distance * t;
     const dy = Math.sin(angle) * distance * t;
     return {
-      opacity: 1 - t,
-      transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 - t * 0.4 }],
+      height: size,
+      opacity: 1 - t * 0.85,
+      transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 - t * 0.35 }],
+      width: size,
     };
   });
 
@@ -84,8 +85,6 @@ const styles = StyleSheet.create({
   },
   mark: {
     borderRadius: 999,
-    height: 8,
     position: 'absolute',
-    width: 8,
   },
 });
