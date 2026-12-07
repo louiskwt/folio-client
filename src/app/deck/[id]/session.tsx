@@ -582,6 +582,13 @@ function CardShowing({
                 {!usesCloze ? <Text style={styles.sessionPrompt}>{front.primary}</Text> : null}
               </View>
             }
+            flipBackHeader={
+              <View>
+                <View style={styles.faceBadge}>
+                  <Text style={styles.faceBadgeText}>Back</Text>
+                </View>
+              </View>
+            }
             flipHint={
               <View style={styles.sessionFlipHint}>
                 <Text style={styles.flipHint}>Tap to flip</Text>
@@ -677,9 +684,6 @@ function CardShowing({
             }
             back={
               <>
-                <View style={styles.faceBadge}>
-                  <Text style={styles.faceBadgeText}>Back</Text>
-                </View>
                 <Text style={styles.sessionPrompt}>{back.primary}</Text>
                 {back.secondary ? <Text style={[styles.sessionSecondary, { marginTop: 16 }]}>{back.secondary}</Text> : null}
               </>

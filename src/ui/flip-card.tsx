@@ -16,10 +16,42 @@ type FlipCardProps = {
   cardStyle?: StyleProp<ViewStyle>;
   /** Full-card press flips (Preview). */
   flipOnCardPress?: boolean;
-  /** Renders a pressable header row (badge / prompt) that flips without capturing scaffold controls. */
+  /** Pressable header on the front face (badge / prompt). */
   flipHeader?: ReactNode;
+  /** Pressable header on the back face (badge). */
+  flipBackHeader?: ReactNode;
+  /** Shown at the bottom of both faces; tap to flip either way. */
   flipHint?: ReactNode;
 };
+
+function FlipPressable({
+  label,
+  onToggle,
+  onPressIn,
+  onPressOut,
+  style,
+  children,
+}: {
+  label: string;
+  onToggle: () => void;
+  onPressIn: () => void;
+  onPressOut: () => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onToggle}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      style={style}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 export function FlipCard({
   front,
@@ -28,6 +60,7 @@ export function FlipCard({
   cardStyle,
   flipOnCardPress = false,
   flipHeader,
+  flipBackHeader,
   flipHint,
 }: FlipCardProps) {
   const reduced = useReducedMotion();
@@ -38,10 +71,8 @@ export function FlipCard({
   const frontOpacity = useSharedValue(1);
   const backOpacity = useSharedValue(0);
 
-  const flipTo = useCallback(
+  const animateToFace = useCallback(
     (toBack: boolean) => {
-      setShowingBack(toBack);
-      onFaceChange?.(toBack ? 'back' : 'front');
       if (crossfadeOnly) {
         frontOpacity.value = withTiming(toBack ? 0 : 1, { duration: motion.crossfadeMs, easing: easeOut });
         backOpacity.value = withTiming(toBack ? 1 : 0, { duration: motion.crossfadeMs, easing: easeOut });
@@ -52,12 +83,17 @@ export function FlipCard({
         easing: easeOut,
       });
     },
-    [backOpacity, crossfadeOnly, frontOpacity, onFaceChange, spin],
+    [backOpacity, crossfadeOnly, frontOpacity, spin],
   );
 
   const toggle = useCallback(() => {
-    flipTo(!showingBack);
-  }, [flipTo, showingBack]);
+    setShowingBack((current) => {
+      const next = !current;
+      animateToFace(next);
+      onFaceChange?.(next ? 'back' : 'front');
+      return next;
+    });
+  }, [animateToFace, onFaceChange]);
 
   const onPressIn = useCallback(() => {
     pressScale.value = withTiming(motion.pressScale, { duration: 100, easing: Easing.out(Easing.quad) });
@@ -81,40 +117,52 @@ export function FlipCard({
     transform: crossfadeOnly ? undefined : [{ rotateY: `${spin.value + 180}deg` }],
   }));
 
+  const renderFlipHint = (label: string) =>
+    flipHint ? (
+      <FlipPressable
+        label={label}
+        onToggle={toggle}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        style={styles.flipHintWrap}
+      >
+        {flipHint}
+      </FlipPressable>
+    ) : null;
+
   const body = (
     <Animated.View style={[styles.perspective, cardStyle, perspectiveStyle]}>
       <View style={styles.stage}>
         <Animated.View style={[styles.face, frontFaceStyle]} pointerEvents={showingBack ? 'none' : 'auto'}>
           {flipHeader ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tap to flip"
-              onPress={toggle}
+            <FlipPressable
+              label="Tap to flip"
+              onToggle={toggle}
               onPressIn={onPressIn}
               onPressOut={onPressOut}
             >
               {flipHeader}
-            </Pressable>
+            </FlipPressable>
           ) : null}
           {front}
-          {flipHint ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tap to flip"
-              onPress={toggle}
-              onPressIn={onPressIn}
-              onPressOut={onPressOut}
-              style={styles.flipHintWrap}
-            >
-              {flipHint}
-            </Pressable>
-          ) : null}
+          {renderFlipHint('Tap to flip')}
         </Animated.View>
         <Animated.View
           style={[styles.face, styles.faceBack, backFaceStyle]}
           pointerEvents={showingBack ? 'auto' : 'none'}
         >
-          {back}
+          {flipBackHeader ? (
+            <FlipPressable
+              label="Tap to flip back"
+              onToggle={toggle}
+              onPressIn={onPressIn}
+              onPressOut={onPressOut}
+            >
+              {flipBackHeader}
+            </FlipPressable>
+          ) : null}
+          <View style={styles.backBody}>{back}</View>
+          {renderFlipHint('Tap to flip back')}
         </Animated.View>
       </View>
     </Animated.View>
@@ -151,10 +199,15 @@ const styles = StyleSheet.create({
   },
   faceBack: {
     bottom: 0,
+    flexDirection: 'column',
     left: 0,
     position: 'absolute',
     right: 0,
     top: 0,
+  },
+  backBody: {
+    flexGrow: 1,
+    width: '100%',
   },
   flipHintWrap: {
     marginTop: 'auto',
