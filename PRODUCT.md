@@ -64,11 +64,20 @@ Confirmed card structure UX:
 - Per face, the recipe field is the locked **heading** (bold card identifier): renamable, not movable/removable. Extra fields (hints, cues, …) can be added on Front or Back; they are renamable, removable, drag-reorderable, and appear under the heading on both faces. Type chip **Text** for now.
 - Mock reference: `design-references/mock-options/fields/A-collapsed.jpg`, `B-inline-*.jpg`.
 
+Confirmed practice session direction (UI comps first; algorithm deferred):
+
+- Practice is a **finite carousel** of portrait cards in SessionPlan order (hard start and end). Swipe / Skip **advances only and never scores**.
+- Under-card FABs: **Skip (X)** = advance without credit; **Hint** = soft help (not full reveal); **Check** = score the current scaffold attempt. Check does not auto-advance.
+- **Tap** flips front/back (same ritual as Preview). Flip is peek/reveal, not Check.
+- Scaffold **ladder** on the card interior (level assumed on the plan item later): **chips/MC** for short answers → **tiles** for phrases → **type-in** for exact recall. Scheduler / mastery engineering is a follow-on branch.
+- Mock reference: `design-references/SESSION-BRIEF.md`, `design-references/planned-mocks/session-*.jpg`.
+
 Open / deferred:
 
 - Where cover images are stored and how public decks sync.
 - Public discovery masonry beyond seeds.
 - Field types beyond plain text; Heading/Body default names vs recipe-mapped names.
+- Practice mastery / scaffold level storage and sequencing algorithm (comps assume levels 1–3 only).
 
 ## Brand Commitments
 
@@ -89,6 +98,6 @@ Open / deferred:
 
 1. **Private library first** — Home is my decks; public discovery extends Folio, it does not replace ownership.
 2. **Deck truth** — One deck model; visibility and cover are attributes of a deck, not a second product noun.
-3. **Scan then study** — Tiles must communicate a deck at a glance (cover or centered title); practice remains a focused loop.
+3. **Scan then study** — Tiles must communicate a deck at a glance (cover or centered title); practice is a finite focused carousel with judgment in FABs, not aimless swiping.
 4. **Edit with air** — Creating and editing cards should feel freestyle and spacious, with clear insert affordances and flip, without pretending the schema is finished.
 5. **Offline honesty** — Do not imply network behavior the beta cannot do; when previewing public, be clear about what is local now vs promised soon.

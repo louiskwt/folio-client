@@ -1,0 +1,6 @@
+{
+  "approved": true,
+  "prompt": "Same composition as session-front-type; documents under-card FAB triad Skip (X) · Hint · Check (lavender primary). Correct L→R order.",
+  "role": "chrome-fabs",
+  "note": "Alias of session-front-type.jpg — model kept inverting FAB order on dedicated regenerations."
+}
