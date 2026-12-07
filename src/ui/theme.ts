@@ -776,9 +776,6 @@ function createStyles(colors: Palette) {
     sessionVerdictOverlayRow: {
       marginTop: 0,
     },
-    sessionAdvanceCueOverlay: {
-      marginTop: 0,
-    },
     sessionCard: {
       backgroundColor: colors.surface,
       borderColor: colors.border,
@@ -1066,22 +1063,6 @@ function createStyles(colors: Palette) {
     sessionVerdictCheck: {
       fontFamily: fonts.bold,
       fontSize: 18,
-    },
-    sessionAdvanceCue: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: space.xs,
-      justifyContent: 'center',
-      marginTop: space.md,
-    },
-    sessionAdvanceCueText: {
-      ...text,
-      color: colors.secondary,
-      fontSize: 13,
-    },
-    sessionAdvanceCueChevron: {
-      color: colors.secondary,
-      fontSize: 16,
     },
     sessionCardWash: {
       ...StyleSheet.absoluteFill,

@@ -52,7 +52,6 @@ import {
   useReducedMotion,
 } from '@/ui/motion';
 import { routeParam } from '@/ui/route-param';
-import { SessionAdvanceCue } from '@/ui/session-advance-cue';
 import { SessionExampleCloze } from '@/ui/session-example-cloze';
 import { SessionTileBank } from '@/ui/session-tile-bank';
 import { SessionVerdict } from '@/ui/session-verdict';
@@ -559,7 +558,6 @@ function CardShowing({
               showBurst={burstVisible}
               placement="overlay"
             />
-            <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} overlay />
           </View>
           <FlipCard
             faceStyle={styles.sessionCard}
