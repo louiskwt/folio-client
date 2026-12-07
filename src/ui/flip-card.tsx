@@ -200,7 +200,10 @@ export function FlipCard({
   const body = (
     <Animated.View style={[styles.perspective, cardStyle, shellStyle]}>
       <View style={styles.stage}>
-        <Animated.View style={[styles.face, frontFaceStyle]} pointerEvents={showingBack || flipping ? 'none' : 'auto'}>
+        <Animated.View
+          style={[styles.face, styles.faceColumn, frontFaceStyle]}
+          pointerEvents={showingBack || flipping ? 'none' : 'auto'}
+        >
           {flipHeader ? (
             <FlipPressable
               label="Tap to flip"
@@ -212,11 +215,11 @@ export function FlipCard({
               {flipHeader}
             </FlipPressable>
           ) : null}
-          {front}
+          <View style={styles.faceBody}>{front}</View>
           {renderFlipHint('Tap to flip')}
         </Animated.View>
         <Animated.View
-          style={[styles.face, styles.faceBack, backFaceStyle]}
+          style={[styles.face, styles.faceColumn, styles.faceBack, backFaceStyle]}
           pointerEvents={showingBack && !flipping ? 'auto' : 'none'}
         >
           {flipBackHeader ? (
@@ -230,7 +233,7 @@ export function FlipCard({
               {flipBackHeader}
             </FlipPressable>
           ) : null}
-          <View style={styles.backBody}>{back}</View>
+          <View style={styles.faceBody}>{back}</View>
           {renderFlipHint('Tap to flip back')}
         </Animated.View>
       </View>
@@ -255,31 +258,39 @@ export function FlipCard({
   return body;
 }
 
+/** Matches session flip stage; both faces share this height so the hint pins to the bottom. */
+const STAGE_MIN_HEIGHT = 360;
+
 const styles = StyleSheet.create({
   perspective: {
     width: '100%',
   },
   stage: {
-    minHeight: 360,
+    minHeight: STAGE_MIN_HEIGHT,
     width: '100%',
   },
   face: {
     backfaceVisibility: 'hidden',
     width: '100%',
   },
+  faceColumn: {
+    flexDirection: 'column',
+    minHeight: STAGE_MIN_HEIGHT,
+  },
   faceBack: {
     bottom: 0,
-    flexDirection: 'column',
     left: 0,
     position: 'absolute',
     right: 0,
     top: 0,
   },
-  backBody: {
+  faceBody: {
     flexGrow: 1,
     width: '100%',
   },
   flipHintWrap: {
     marginTop: 'auto',
+    paddingTop: 12,
+    width: '100%',
   },
 });

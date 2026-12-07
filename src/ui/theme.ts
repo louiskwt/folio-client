@@ -756,7 +756,7 @@ function createStyles(colors: Palette) {
     },
     sessionFlipHint: {
       alignItems: 'center',
-      marginTop: 'auto',
+      width: '100%',
     },
     sessionCard: {
       alignSelf: 'center',
