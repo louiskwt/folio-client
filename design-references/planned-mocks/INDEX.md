@@ -13,6 +13,13 @@ Confirmed brief comps for Folio redesign. Feature behavior (tap routes, persiste
 | `card-flip-front.jpg` | **Preview** front face (opened from Preview, not the editor canvas) |
 | `card-flip-back.jpg` | **Preview** back face |
 | `tab-bar.jpg` | Floating nav detail |
+| `session-front-type.jpg` | **Practice** front — type-in scaffold + Skip / Hint / Check FABs |
+| `session-back.jpg` | **Practice** flipped answer face |
+| `session-fabs.jpg` | **Practice** FAB triad (alias of front-type; correct L→R Skip · Hint · Check) |
+| `session-end.jpg` | **Practice** finite end-of-session |
+| `session-rung-chips.jpg` | **Practice** ladder L1 — chips / MC |
+| `session-rung-tiles.jpg` | **Practice** ladder L2 — phrase tiles |
+| `session-rung-type.jpg` | **Practice** ladder L3 — type-in |
 
 `tokens-sheet` deferred until implementation locks spacing numbers.
 
@@ -23,3 +30,5 @@ Pinned structure: owner Pinterest Saved layout + Folio deck vocabulary. Incumben
 **Home chrome:** Folio + add only; **Search is tab-only** (no header search).
 
 **Card edit:** notes-page canvas; insert + Front/Back in a **bottom toolbar**; tall 3:4 card only in **Preview**; flip by **tap** (subtle hint), not a Flip button.
+
+**Practice session:** finite carousel on the preview card shape; swipe advances only (never scores); under-card FABs Skip · Hint · Check; tap flips; ladder rungs chips → tiles → type. Brief: `design-references/SESSION-BRIEF.md`. Mobbin structure notes: `design-references/session-mobbin-refs.md`.

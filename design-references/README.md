@@ -21,9 +21,10 @@ Comps land under `planned-mocks/` (names stable for handoff). UI work is **comp-
 5. `deck-edit-canvas.jpg` — **full screen card edit** as notes page; bottom toolbar; Preview + Save
 6. `card-flip-front.jpg` / `card-flip-back.jpg` — **preview** flip faces (not shown while editing)
 7. `tab-bar.png` — floating Home / Search / Settings
-8. `tokens-sheet.png` — deferred until implementation locks spacing numbers
+8. Practice session set — `session-front-type`, `session-back`, `session-fabs`, `session-end`, `session-rung-chips|tiles|type` (see `SESSION-BRIEF.md`)
+9. `tokens-sheet.png` — deferred until implementation locks spacing numbers
 
-See `planned-mocks/INDEX.md` for the generated set (`.jpg` files).
+See `planned-mocks/INDEX.md` for the generated set (`.jpg` files). Structure refs for practice: `session-mobbin-refs.md`.
 
 ## Brand (object mark)
 

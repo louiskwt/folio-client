@@ -17,7 +17,7 @@ Learner opens Folio to scan **their private decks** and get into create, edit, o
 
 - **Visual authority:** Owner Pinterest Saved/library shots bind **structure** (masonry tiles, search+add, floating pill tab bar). Incumbent Folio tokens/fonts are brand evidence; current list/editor chrome is anti-reference. Full visual-world lock happens in new-work after this brief is confirmed—not during shape.
 - **Structural thesis:** Home = private library as **visual deck shelf**. Setup = **metadata + live tile preview**. Edit = **spacious card canvas** with insert row + flip.
-- **Sequence:** Library → (+) setup (blank) or open deck → freestyle card edit / practice / export (practice/export out of scope for visual redesign unless needed for nav).
+- **Sequence:** Library → (+) setup (blank) or open deck → freestyle card edit / practice / export. Practice visual redesign lives in `SESSION-BRIEF.md` (this library pass originally left practice out).
 - **Focal moment:** Setup preview that mirrors the Home tile (cover or centered title).
 - **Implementation consequence:** Replace library FlashList rows with a 2-column masonry; introduce setup route/sheet before blank deck body; rework deck/card editors for air + flip; add floating tab bar shell. Data model for flip/cover/public sync deferred where possible; UI must not invent conflicting schema.
 
