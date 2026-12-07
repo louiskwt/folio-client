@@ -2,8 +2,13 @@ import { Easing } from 'react-native-reanimated';
 
 export const motion = {
   pressScale: 0.985,
-  flipMs: 450,
-  crossfadeMs: 180,
+  /** Full Y rotation — long enough to read the turn without feeling laggy. */
+  flipMs: 680,
+  crossfadeMs: 300,
+  flipPerspective: 880,
+  /** Slight scale at edge-on so the card feels lifted off the table. */
+  flipLiftPeak: 1.045,
+  flipTiltDeg: 2.5,
   shakeMs: 320,
   noteShakeMs: 150,
   celebrateScaleMs: 380,
@@ -23,5 +28,8 @@ export const motion = {
 } as const;
 
 export const easeOut = Easing.bezier(0.16, 1, 0.3, 1);
+
+/** Flip: ease in gently, dwell through the turn, settle on the new face. */
+export const easeFlip = Easing.bezier(0.34, 0.02, 0.15, 1);
 
 export const springSnap = { damping: 22, stiffness: 260 } as const;

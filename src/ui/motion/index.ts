@@ -1,4 +1,4 @@
-export { motion, easeOut, springSnap } from './tokens';
+export { motion, easeFlip, easeOut, springSnap } from './tokens';
 export { useReducedMotion } from './useReducedMotion';
 export {
   cancelMotion,
