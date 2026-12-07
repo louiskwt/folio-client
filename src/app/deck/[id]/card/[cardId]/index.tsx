@@ -5,7 +5,6 @@ import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActionSheetIOS,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { faceForField, fieldForFace, valuesForFields, type CardFace, type Recipe } from '@/domain';
 import { deleteCard, getCard, getDeckDetail, saveCard } from '@/db/decks';
+import { FieldSelectSheet } from '@/ui/field-select-sheet';
 import { headerCtaItems } from '@/ui/header-cta';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles, usePalette } from '@/ui/theme';
@@ -70,6 +70,7 @@ export default function CardEditScreen() {
   const boot = useMemo(() => bootCard(id, cardId, isNew), [cardId, id, isNew]);
   const [values, setValues] = useState(boot.values);
   const [activeField, setActiveField] = useState(boot.activeField);
+  const [fieldPickerOpen, setFieldPickerOpen] = useState(false);
   const [valuesKey, setValuesKey] = useState(cardId);
 
   if (valuesKey !== cardId) {
@@ -120,31 +121,17 @@ export default function CardEditScreen() {
 
   const pickField = useCallback(() => {
     if (boot.fields.length === 0) return;
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [...boot.fields, 'Cancel'],
-          cancelButtonIndex: boot.fields.length,
-          title: 'Text field',
-        },
-        (buttonIndex) => {
-          if (buttonIndex == null || buttonIndex >= boot.fields.length) return;
-          setActiveField(boot.fields[buttonIndex]);
-        },
-      );
-      return;
-    }
-    Alert.alert(
-      'Text field',
-      undefined,
-      boot.fields.map((field) => ({
-        text: field,
-        onPress: () => {
-          setActiveField(field);
-        },
-      })),
-    );
-  }, [boot.fields]);
+    setFieldPickerOpen(true);
+  }, [boot.fields.length]);
+
+  const selectField = useCallback((field: string) => {
+    setActiveField(field);
+    setFieldPickerOpen(false);
+  }, []);
+
+  const dismissFieldPicker = useCallback(() => {
+    setFieldPickerOpen(false);
+  }, []);
 
   const insertNewline = useCallback(() => {
     if (!activeField) return;
@@ -257,6 +244,15 @@ export default function CardEditScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      <FieldSelectSheet
+        visible={fieldPickerOpen}
+        title="Text field"
+        fields={boot.fields}
+        styles={styles}
+        onSelect={selectField}
+        onCancel={dismissFieldPicker}
+      />
     </>
   );
 }

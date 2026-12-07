@@ -20,6 +20,7 @@ Derived from shipped UI after the library revamp (comps in `design-references/pl
 - **Type:** Bricolage Grotesque (`400` / `600` / `700`) via `@expo-google-fonts/bricolage-grotesque`.
 - **Dark authority:** background `#000000`, surface `#16181c`, secondary `#8b98a5`, tab active `#c4c8ff`, tab bar `#1a1a1a`.
 - **Light:** background `#f7f7f5`, surface `#ffffff`, accent slate `#334155`, follows system scheme.
+- **Danger (semantic interrupt):** cool rose for Cancel / Delete / errors — dark `#ff8e8a` on wash `#2a1716`; light `#b42318` on wash `#fdeceb`. Rare; never used for primary CTAs or field options. Tokens: `danger`, `dangerWash`, `dangerWashPressed` in `src/ui/theme.ts`.
 - **Radii:** `8` / `12` / `16` / pill `999` (`src/ui/theme.ts` → `radii`).
 - **Space:** `4`–`28`, tab clearance `96` for floating pill.
 - **Deck tile:** portrait aspect `3/4`, modest `16` radius; cover fills tile; title-only centers title + card count.
@@ -37,6 +38,7 @@ Derived from shipped UI after the library revamp (comps in `design-references/pl
 | Theme / tokens | `src/ui/theme.ts` |
 | Button | `src/ui/button.tsx` |
 | IconButton | `src/ui/icon-button.tsx` |
+| FieldSelectSheet | `src/ui/field-select-sheet.tsx` |
 | DeckTile | `src/ui/deck-tile.tsx` |
 | FloatingTabBar | `src/ui/floating-tab-bar.tsx` |
 
