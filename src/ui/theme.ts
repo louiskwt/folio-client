@@ -891,12 +891,39 @@ function createStyles(colors: Palette) {
       letterSpacing: -0.6,
       lineHeight: 28,
     },
-    sessionSecondary: {
+    clozeBlock: {
+      gap: space.md,
+      marginTop: space.lg,
+    },
+    clozeSentence: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.sm,
+    },
+    clozeText: {
       ...text,
       color: colors.text,
+      fontSize: 18,
+      lineHeight: 26,
+    },
+    clozeInput: {
+      ...text,
+      borderBottomColor: colors.border,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      color: colors.text,
+      fontSize: 18,
+      lineHeight: 26,
+      minHeight: 32,
+      minWidth: 96,
+      paddingVertical: 2,
+    },
+    sessionSecondary: {
+      ...text,
+      color: colors.secondary,
       fontSize: 16,
       lineHeight: 22,
-      marginTop: space.md,
+      marginTop: space.xs,
     },
     chipPrompt: {
       ...text,
@@ -941,6 +968,12 @@ function createStyles(colors: Palette) {
       borderRadius: radii.sm,
       height: 36,
       minWidth: 36,
+    },
+    tileBlankWide: {
+      backgroundColor: colors.surfacePressed,
+      borderRadius: radii.sm,
+      height: 36,
+      minWidth: 88,
     },
     tileBlankFilled: {
       alignItems: 'center',

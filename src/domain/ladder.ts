@@ -1,11 +1,14 @@
 // The rung stored on a card is the target. The showing can be an easier widget when
 // the answer cannot support chips or tiles. Distractors are other answers in the same deck.
 
+import { clozeFromExample } from './cloze';
 import type { Mode, Rung } from './types';
 
 export type Scaffold =
   | { kind: 'chips'; options: string[]; answer: string }
   | { kind: 'tiles'; tokens: string[]; hidden: number[]; bank: string[]; answer: string }
+  | { kind: 'cloze-tiles'; before: string; after: string; answer: string; bank: string[]; caption: string }
+  | { kind: 'cloze-type'; before: string; after: string; answer: string; phrase: boolean; caption: string }
   | { kind: 'type'; answer: string; phrase: boolean };
 
 export function asRung(value: unknown): Rung {
@@ -83,10 +86,28 @@ export function scaffoldFor(input: {
   pool: readonly string[];
   cardId: string;
   mode: Mode;
+  example?: string | null;
+  caption?: string;
 }): Scaffold {
   const answer = input.answer;
+  const caption = (input.caption ?? '').trim();
+  const cloze = input.example ? clozeFromExample(input.example) : null;
+  if (input.mode === 'spelling' && cloze && !answerIsPhrase(answer)) {
+    return clozeTypeScaffold(cloze, answer, false, caption);
+  }
   if (input.mode === 'spelling') {
     return typeScaffold(answer);
+  }
+  if (cloze && !answerIsPhrase(answer)) {
+    if (input.rung === 2) {
+      const bank = clozeChipBank(answer, input.pool, input.cardId);
+      if (bank) {
+        return { kind: 'cloze-tiles', ...cloze, answer, bank, caption };
+      }
+    }
+    if (input.rung === 3) {
+      return clozeTypeScaffold(cloze, answer, false, caption);
+    }
   }
   if (input.rung === 3 || input.rung === 4) {
     return typeScaffold(answer, input.rung === 4 ? answerIsPhrase(answer) : undefined);
@@ -134,6 +155,23 @@ export function nextTileHint(
 
 function typeScaffold(answer: string, phrase?: boolean): Extract<Scaffold, { kind: 'type' }> {
   return { kind: 'type', answer, phrase: phrase ?? answerIsPhrase(answer) };
+}
+
+function clozeTypeScaffold(
+  cloze: { before: string; after: string },
+  answer: string,
+  phrase: boolean,
+  caption: string,
+): Extract<Scaffold, { kind: 'cloze-type' }> {
+  return { kind: 'cloze-type', ...cloze, answer, phrase, caption };
+}
+
+function clozeChipBank(answer: string, pool: readonly string[], cardId: string): string[] | null {
+  const options = chipOptions(answer, pool, cardId);
+  if (!options) {
+    return null;
+  }
+  return stableOrder(options, cardId, 'cloze-bank');
 }
 
 function tilesOrType(answer: string, pool: readonly string[], cardId: string): Scaffold {

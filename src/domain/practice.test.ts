@@ -8,6 +8,7 @@ import {
   removeField,
   renameField,
 } from './fields';
+import { clozeFromExample, findClozeExample } from './cloze';
 import {
   asRung,
   displayLevel,
@@ -179,6 +180,51 @@ describe('ladder', () => {
     ).toBe('type');
     expect(scaffoldFor({ rung: 3, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' }).kind).toBe('type');
     expect(scaffoldFor({ rung: 1, answer: 'advocate', pool, cardId: 'card-1', mode: 'spelling' }).kind).toBe('type');
+  });
+
+  it('splits an example on ___ for cloze', () => {
+    expect(clozeFromExample('A clear example can ___ the main argument.')).toEqual({
+      before: 'A clear example can ',
+      after: ' the main argument.',
+    });
+    expect(findClozeExample({ sense: 'x', example: 'Several residents ___ for a later bus.' }, ['sense', 'example'], 'headword')).toBe(
+      'Several residents ___ for a later bus.',
+    );
+  });
+
+  it('uses example cloze for level 2 tiles and level 3 type on headwords', () => {
+    const example = 'Several residents ___ for a later bus.';
+    const tiles = scaffoldFor({
+      rung: 2,
+      answer: 'advocate',
+      pool,
+      cardId: 'card-cloze',
+      mode: 'recall',
+      example,
+      caption: 'publicly support a proposal',
+    });
+    expect(tiles.kind).toBe('cloze-tiles');
+    if (tiles.kind !== 'cloze-tiles') {
+      return;
+    }
+    expect(tiles.before).toBe('Several residents ');
+    expect(tiles.bank).toContain('advocate');
+    expect(tiles.caption).toBe('publicly support a proposal');
+
+    const typed = scaffoldFor({
+      rung: 3,
+      answer: 'advocate',
+      pool,
+      cardId: 'card-cloze',
+      mode: 'recall',
+      example,
+      caption: 'publicly support a proposal',
+    });
+    expect(typed.kind).toBe('cloze-type');
+    if (typed.kind !== 'cloze-type') {
+      return;
+    }
+    expect(typed.phrase).toBe(false);
   });
 
   it('marks phrase type scaffolds and keeps single-word type at rung 3', () => {

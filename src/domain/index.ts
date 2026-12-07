@@ -1,6 +1,7 @@
 // What screens and src/db import as `@/domain`.
 
 export { indexCards } from './deck';
+export { clozeFromExample, findClozeExample } from './cloze';
 export { contentForFace, faceForField, fieldForFace } from './faces';
 export {
   addField,
