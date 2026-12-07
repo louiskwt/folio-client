@@ -12,7 +12,6 @@ import {
   checkResponse,
   contentForFace,
   displayLevel,
-  findClozeExample,
   hintedChips,
   nextRung,
   nextTileHint,
@@ -169,10 +168,10 @@ function CardShowing({
 }) {
   const palette = usePalette();
   const answer = item.values[plan.recipe.answerField] ?? '';
-  const caption = (item.values[plan.recipe.promptField] ?? '').trim();
-  const example = useMemo(
-    () => findClozeExample(item.values, plan.fields, plan.recipe.answerField),
-    [item.values, plan.fields, plan.recipe.answerField],
+  const prompt = (item.values[plan.recipe.promptField] ?? '').trim();
+  const promptPool = useMemo(
+    () => plan.items.map((row) => (row.values[plan.recipe.promptField] ?? '').trim()),
+    [plan.items, plan.recipe.promptField],
   );
   const scaffold = useMemo(
     () =>
@@ -182,10 +181,10 @@ function CardShowing({
         pool: plan.answerPool,
         cardId: item.id,
         mode: plan.recipe.mode,
-        example,
-        caption,
+        prompt,
+        promptPool,
       }),
-    [answer, caption, example, item.id, item.rung, plan.answerPool, plan.recipe.mode],
+    [answer, item.id, item.rung, plan.answerPool, plan.recipe.mode, prompt, promptPool],
   );
   const front = useMemo(
     () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
@@ -443,8 +442,8 @@ function CardShowing({
           ) : null}
           {scaffold.kind === 'cloze-tiles' || scaffold.kind === 'cloze-type' ? (
             <>
-              {showMask && scaffold.kind === 'cloze-type' && answer ? (
-                <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text>
+              {showMask && scaffold.kind === 'cloze-type' && scaffold.answer ? (
+                <Text style={styles.typeHint}>{typeHintLabel(scaffold.answer)}</Text>
               ) : null}
               <SessionExampleCloze
                 before={scaffold.before}
@@ -495,7 +494,7 @@ function CardShowing({
                     clearScore();
                   }}
                   style={styles.sessionTypeInput}
-                  placeholder="Type here"
+                  placeholder="________"
                   placeholderTextColor={palette.secondary}
                   autoCapitalize="none"
                   autoCorrect={false}

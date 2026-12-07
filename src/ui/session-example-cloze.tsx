@@ -64,7 +64,7 @@ export function SessionExampleCloze({
             value={draft}
             onChangeText={onDraftChange}
             style={styles.clozeInput}
-            placeholder="…"
+            placeholder="________"
             placeholderTextColor={paletteSecondary}
             autoCapitalize="none"
             autoCorrect={false}

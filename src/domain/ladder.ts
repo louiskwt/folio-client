@@ -1,7 +1,7 @@
 // The rung stored on a card is the target. The showing can be an easier widget when
 // the answer cannot support chips or tiles. Distractors are other answers in the same deck.
 
-import { clozeFromExample } from './cloze';
+import { summaryCloze } from './cloze';
 import type { Mode, Rung } from './types';
 
 export type Scaffold =
@@ -86,28 +86,24 @@ export function scaffoldFor(input: {
   pool: readonly string[];
   cardId: string;
   mode: Mode;
-  example?: string | null;
-  caption?: string;
+  /** Prompt sentence shown on the card. Level 2+ gaps one word of it. */
+  prompt?: string;
+  /** Other cards' prompt sentences, used as tile distractors. */
+  promptPool?: readonly string[];
 }): Scaffold {
   const answer = input.answer;
-  const caption = (input.caption ?? '').trim();
-  const cloze = input.example ? clozeFromExample(input.example) : null;
-  if (input.mode === 'spelling' && cloze && !answerIsPhrase(answer)) {
-    return clozeTypeScaffold(cloze, answer, false, caption);
+  const cloze = input.prompt ? summaryCloze(input.prompt, answer) : null;
+  if (cloze && (input.mode === 'spelling' || input.rung >= 2)) {
+    const revealsAnswer = cloze.word.toLowerCase() === answer.trim().toLowerCase();
+    const caption = revealsAnswer ? '' : answer.trim();
+    if (input.mode === 'spelling' || input.rung >= 3) {
+      return clozeTypeScaffold(cloze, cloze.word, false, caption);
+    }
+    const bank = summaryTileBank(cloze.word, input.promptPool ?? [], input.pool, input.cardId);
+    return { kind: 'cloze-tiles', before: cloze.before, after: cloze.after, answer: cloze.word, bank, caption };
   }
   if (input.mode === 'spelling') {
     return typeScaffold(answer);
-  }
-  if (cloze && !answerIsPhrase(answer)) {
-    if (input.rung === 2) {
-      const bank = clozeChipBank(answer, input.pool, input.cardId);
-      if (bank) {
-        return { kind: 'cloze-tiles', ...cloze, answer, bank, caption };
-      }
-    }
-    if (input.rung === 3) {
-      return clozeTypeScaffold(cloze, answer, false, caption);
-    }
   }
   if (input.rung === 3 || input.rung === 4) {
     return typeScaffold(answer, input.rung === 4 ? answerIsPhrase(answer) : undefined);
@@ -166,12 +162,43 @@ function clozeTypeScaffold(
   return { kind: 'cloze-type', ...cloze, answer, phrase, caption };
 }
 
-function clozeChipBank(answer: string, pool: readonly string[], cardId: string): string[] | null {
-  const options = chipOptions(answer, pool, cardId);
-  if (!options) {
-    return null;
+function summaryTileBank(
+  word: string,
+  promptPool: readonly string[],
+  answerPool: readonly string[],
+  cardId: string,
+): string[] {
+  const key = word.toLowerCase();
+  const seen = new Set<string>([key]);
+  const candidates: string[] = [];
+  for (const prompt of promptPool) {
+    const cloze = summaryCloze(prompt, '');
+    const next = cloze?.word ?? '';
+    const folded = next.toLowerCase();
+    if (!next || seen.has(folded)) {
+      continue;
+    }
+    seen.add(folded);
+    candidates.push(next);
   }
-  return stableOrder(options, cardId, 'cloze-bank');
+  for (const raw of answerPool) {
+    for (const token of tokensOf(raw)) {
+      const folded = token.toLowerCase();
+      if (seen.has(folded)) {
+        continue;
+      }
+      seen.add(folded);
+      candidates.push(token);
+    }
+  }
+  candidates.sort((left, right) => {
+    const distance = Math.abs(left.length - word.length) - Math.abs(right.length - word.length);
+    if (distance !== 0) {
+      return distance;
+    }
+    return compareStable(cardId, left, right);
+  });
+  return stableOrder([word, ...candidates.slice(0, 3)], cardId, 'summary-bank');
 }
 
 function tilesOrType(answer: string, pool: readonly string[], cardId: string): Scaffold {

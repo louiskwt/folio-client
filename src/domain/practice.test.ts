@@ -8,7 +8,7 @@ import {
   removeField,
   renameField,
 } from './fields';
-import { clozeFromExample, findClozeExample } from './cloze';
+import { clozeFromExample, findClozeExample, summaryCloze } from './cloze';
 import {
   asRung,
   displayLevel,
@@ -192,24 +192,32 @@ describe('ladder', () => {
     );
   });
 
-  it('uses example cloze for level 2 tiles and level 3 type on headwords', () => {
-    const example = 'Several residents ___ for a later bus.';
+  it('gaps the summary so level 2 drags and level 3 types the missing word', () => {
+    expect(summaryCloze('publicly support a proposal', 'advocate')).toEqual({
+      before: 'publicly ',
+      after: ' a proposal',
+      word: 'support',
+    });
+    expect(summaryCloze('make up for a loss', 'compensate')?.word).toBe('loss');
+
     const tiles = scaffoldFor({
       rung: 2,
       answer: 'advocate',
       pool,
       cardId: 'card-cloze',
       mode: 'recall',
-      example,
-      caption: 'publicly support a proposal',
+      prompt: 'publicly support a proposal',
+      promptPool: ['weaken something gradually', 'deal with a problem directly'],
     });
     expect(tiles.kind).toBe('cloze-tiles');
     if (tiles.kind !== 'cloze-tiles') {
       return;
     }
-    expect(tiles.before).toBe('Several residents ');
-    expect(tiles.bank).toContain('advocate');
-    expect(tiles.caption).toBe('publicly support a proposal');
+    expect(tiles.before).toBe('publicly ');
+    expect(tiles.after).toBe(' a proposal');
+    expect(tiles.answer).toBe('support');
+    expect(tiles.bank).toContain('support');
+    expect(tiles.caption).toBe('advocate');
 
     const typed = scaffoldFor({
       rung: 3,
@@ -217,14 +225,16 @@ describe('ladder', () => {
       pool,
       cardId: 'card-cloze',
       mode: 'recall',
-      example,
-      caption: 'publicly support a proposal',
+      prompt: 'publicly support a proposal',
     });
-    expect(typed.kind).toBe('cloze-type');
-    if (typed.kind !== 'cloze-type') {
-      return;
-    }
-    expect(typed.phrase).toBe(false);
+    expect(typed).toMatchObject({
+      kind: 'cloze-type',
+      before: 'publicly ',
+      after: ' a proposal',
+      answer: 'support',
+      phrase: false,
+      caption: 'advocate',
+    });
   });
 
   it('marks phrase type scaffolds and keeps single-word type at rung 3', () => {
