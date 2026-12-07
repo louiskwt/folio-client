@@ -48,7 +48,14 @@ type Palette = {
   tabActiveText: string;
   tabInactive: string;
   tabBar: string;
+  /**
+   * Semantic interrupt for dismiss / destructive labels (Cancel, Delete, errors).
+   * Cool rose, keyed to Folio lavender — not Material peach or fire-engine red.
+   */
   danger: string;
+  /** Soft fill behind danger outlines (Cancel pill, danger buttons). */
+  dangerWash: string;
+  dangerWashPressed: string;
   good: string;
 };
 
@@ -69,7 +76,9 @@ const light: Palette = {
   tabActiveText: '#ffffff',
   tabInactive: '#6b7280',
   tabBar: '#ffffff',
-  danger: '#9b2c2c',
+  danger: '#b42318',
+  dangerWash: '#fdeceb',
+  dangerWashPressed: '#f9d7d4',
   good: '#1a6b45',
 };
 
@@ -90,7 +99,9 @@ const dark: Palette = {
   tabActiveText: '#0f0f0f',
   tabInactive: '#9ca3af',
   tabBar: '#1a1a1a',
-  danger: '#ffb4ab',
+  danger: '#ff8e8a',
+  dangerWash: '#2a1716',
+  dangerWashPressed: '#3a1f1d',
   good: '#8ed4a8',
 };
 
@@ -400,7 +411,7 @@ function createStyles(colors: Palette) {
     },
     dangerButton: {
       ...button,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.dangerWash,
       borderColor: colors.danger,
       borderWidth: 1,
     },
@@ -415,7 +426,7 @@ function createStyles(colors: Palette) {
       borderColor: colors.accent,
     },
     dangerPressed: {
-      backgroundColor: colors.surfacePressed,
+      backgroundColor: colors.dangerWashPressed,
     },
     pressed: {
       backgroundColor: colors.surfacePressed,
