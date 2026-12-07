@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -10,7 +10,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { easeFlip, easeOut, motion, useReducedMotion } from '@/ui/motion';
-import { usePalette } from '@/ui/theme';
 
 type FlipCardProps = {
   front: ReactNode;
@@ -76,7 +75,6 @@ export function FlipCard({
   flipBackHeader,
   flipHint,
 }: FlipCardProps) {
-  const palette = usePalette();
   const reduced = useReducedMotion();
   const crossfadeOnly = reduced || Platform.OS === 'web';
   const [showingBack, setShowingBack] = useState(false);
@@ -90,32 +88,48 @@ export function FlipCard({
   const finishFlip = useCallback(() => {
     setFlipping(false);
   }, []);
+  const flipFrame = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (flipFrame.current != null) {
+        cancelAnimationFrame(flipFrame.current);
+      }
+    },
+    [],
+  );
 
   const animateToFace = useCallback(
     (toBack: boolean) => {
       setFlipping(true);
-      if (crossfadeOnly) {
-        crossfade.value = withTiming(toBack ? 1 : 0, { duration: motion.crossfadeMs, easing: easeFlip }, (done) => {
-          if (done) {
-            runOnJS(finishFlip)();
-          }
-        });
-        frontOpacity.value = withTiming(toBack ? 0 : 1, { duration: motion.crossfadeMs, easing: easeFlip });
-        backOpacity.value = withTiming(toBack ? 1 : 0, { duration: motion.crossfadeMs, easing: easeFlip });
-        return;
+      if (flipFrame.current != null) {
+        cancelAnimationFrame(flipFrame.current);
       }
-      spin.value = withTiming(
-        toBack ? 180 : 0,
-        {
-          duration: motion.flipMs,
-          easing: easeFlip,
-        },
-        (done) => {
-          if (done) {
-            runOnJS(finishFlip)();
-          }
-        },
-      );
+      flipFrame.current = requestAnimationFrame(() => {
+        flipFrame.current = null;
+        if (crossfadeOnly) {
+          crossfade.value = withTiming(toBack ? 1 : 0, { duration: motion.crossfadeMs, easing: easeFlip }, (done) => {
+            if (done) {
+              runOnJS(finishFlip)();
+            }
+          });
+          frontOpacity.value = withTiming(toBack ? 0 : 1, { duration: motion.crossfadeMs, easing: easeFlip });
+          backOpacity.value = withTiming(toBack ? 1 : 0, { duration: motion.crossfadeMs, easing: easeFlip });
+          return;
+        }
+        spin.value = withTiming(
+          toBack ? 180 : 0,
+          {
+            duration: motion.flipMs,
+            easing: easeFlip,
+          },
+          (done) => {
+            if (done) {
+              runOnJS(finishFlip)();
+            }
+          },
+        );
+      });
     },
     [backOpacity, crossfade, crossfadeOnly, finishFlip, frontOpacity, spin],
   );
@@ -124,13 +138,11 @@ export function FlipCard({
     if (flipping) {
       return;
     }
-    setShowingBack((current) => {
-      const next = !current;
-      animateToFace(next);
-      onFaceChange?.(next ? 'back' : 'front');
-      return next;
-    });
-  }, [animateToFace, flipping, onFaceChange]);
+    const next = !showingBack;
+    setShowingBack(next);
+    onFaceChange?.(next ? 'back' : 'front');
+    animateToFace(next);
+  }, [animateToFace, flipping, onFaceChange, showingBack]);
 
   const onPressIn = useCallback(() => {
     if (flipping) {
@@ -174,15 +186,6 @@ export function FlipCard({
     return {
       opacity: 1,
       transform: [{ rotateY: `${spin.value}deg` }],
-    };
-  });
-
-  const edgeStyle = useAnimatedStyle(() => {
-    if (crossfadeOnly) {
-      return { opacity: 0 };
-    }
-    return {
-      opacity: interpolate(spin.value, [0, 90, 180], [0, 0.9, 0]),
     };
   });
 
@@ -259,10 +262,6 @@ export function FlipCard({
           <View style={styles.faceBody}>{back}</View>
           {renderFlipHint('Tap to flip back')}
         </Animated.View>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.paperEdge, { backgroundColor: palette.text }, edgeStyle]}
-        />
       </View>
     </Animated.View>
   );
@@ -326,14 +325,5 @@ const styles = StyleSheet.create({
   wash: {
     ...StyleSheet.absoluteFill,
     opacity: 0.55,
-  },
-  paperEdge: {
-    alignSelf: 'center',
-    borderRadius: 2,
-    bottom: 12,
-    position: 'absolute',
-    top: 12,
-    width: 3,
-    zIndex: 2,
   },
 });
