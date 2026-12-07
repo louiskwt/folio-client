@@ -1,6 +1,7 @@
 // What screens and src/db import as `@/domain`.
 
 export { indexCards } from './deck';
+export { clozeFromExample, findClozeExample } from './cloze';
 export { contentForFace, faceForField, fieldForFace } from './faces';
 export {
   addField,
@@ -17,7 +18,17 @@ export {
   valuesForFields,
 } from './fields';
 export { buildExport, exportBaseName, flattenLineCell, parseFolioJson, quizletCard, toAnki, toCsv, toFolioJson, toMarkdown, toQuizlet } from './export';
-export { asRung, hintedChips, nextRung, nextTileHint, scaffoldFor } from './ladder';
+export {
+  answerIsPhrase,
+  asRung,
+  displayLevel,
+  hintedChips,
+  nextRung,
+  nextTileHint,
+  rungAfterPhraseMigration,
+  scaffoldFor,
+  tokensOf,
+} from './ladder';
 export { checkResponse, recipeIsPracticable, sessionHint, spellingMask, typeHintLabel } from './practice';
 export { DEFAULT_FIELDS, DEFAULT_RECIPE } from './types';
 export type { Scaffold } from './ladder';

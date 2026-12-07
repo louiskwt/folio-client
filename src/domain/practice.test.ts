@@ -8,7 +8,16 @@ import {
   removeField,
   renameField,
 } from './fields';
-import { asRung, hintedChips, nextRung, nextTileHint, scaffoldFor } from './ladder';
+import { clozeFromExample, findClozeExample, summaryCloze } from './cloze';
+import {
+  asRung,
+  displayLevel,
+  hintedChips,
+  nextRung,
+  nextTileHint,
+  rungAfterPhraseMigration,
+  scaffoldFor,
+} from './ladder';
 import { checkResponse, recipeIsPracticable, spellingMask, typeHintLabel } from './practice';
 import { DEFAULT_RECIPE } from './types';
 
@@ -81,23 +90,45 @@ describe('ladder', () => {
     'a person who publicly supports a cause or policy',
   ];
 
-  it('moves a clean right up and a wrong down, and clamps at the ends', () => {
-    expect(nextRung(1, 'right', false)).toBe(2);
-    expect(nextRung(2, 'right', false)).toBe(3);
-    expect(nextRung(3, 'right', false)).toBe(3);
-    expect(nextRung(1, 'wrong', false)).toBe(1);
-    expect(nextRung(3, 'wrong', false)).toBe(2);
+  it('moves a one-word card up and down with a cap at rung 3', () => {
+    const word = 'advocate';
+    expect(nextRung(1, 'right', false, word)).toBe(2);
+    expect(nextRung(2, 'right', false, word)).toBe(3);
+    expect(nextRung(3, 'right', false, word)).toBe(3);
+    expect(nextRung(4, 'right', false, word)).toBe(3);
+    expect(nextRung(1, 'wrong', false, word)).toBe(1);
+    expect(nextRung(3, 'wrong', false, word)).toBe(2);
+  });
+
+  it('moves a phrase to rung 4 and demotes rung 4 wrong to tiles', () => {
+    const phrase = 'publicly support';
+    expect(nextRung(2, 'right', false, phrase)).toBe(4);
+    expect(nextRung(3, 'right', false, phrase)).toBe(4);
+    expect(nextRung(4, 'right', false, phrase)).toBe(4);
+    expect(nextRung(4, 'wrong', false, phrase)).toBe(2);
+    expect(nextRung(3, 'wrong', false, phrase)).toBe(2);
   });
 
   it('scores a right after help without promoting, and still demotes a wrong', () => {
-    expect(nextRung(2, 'right', true)).toBe(2);
-    expect(nextRung(2, 'wrong', true)).toBe(1);
+    expect(nextRung(2, 'right', true, 'advocate')).toBe(2);
+    expect(nextRung(2, 'wrong', true, 'advocate')).toBe(1);
   });
 
-  it('reads a missing rung as chips', () => {
+  it('reads a missing rung as chips and accepts rung 4', () => {
     expect(asRung(undefined)).toBe(1);
     expect(asRung(2)).toBe(2);
-    expect(asRung(4)).toBe(1);
+    expect(asRung(4)).toBe(4);
+    expect(asRung(5)).toBe(1);
+  });
+
+  it('shows stored rung 4 as Level 5', () => {
+    expect(displayLevel(3)).toBe(3);
+    expect(displayLevel(4)).toBe(5);
+  });
+
+  it('bumps phrase cards from rung 3 to 4 on migration read', () => {
+    expect(rungAfterPhraseMigration(3, 'publicly support')).toBe(4);
+    expect(rungAfterPhraseMigration(3, 'advocate')).toBe(3);
   });
 
   it('picks the three same-deck answers closest in length', () => {
@@ -149,6 +180,68 @@ describe('ladder', () => {
     ).toBe('type');
     expect(scaffoldFor({ rung: 3, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' }).kind).toBe('type');
     expect(scaffoldFor({ rung: 1, answer: 'advocate', pool, cardId: 'card-1', mode: 'spelling' }).kind).toBe('type');
+  });
+
+  it('splits an example on ___ for cloze', () => {
+    expect(clozeFromExample('A clear example can ___ the main argument.')).toEqual({
+      before: 'A clear example can ',
+      after: ' the main argument.',
+    });
+    expect(findClozeExample({ sense: 'x', example: 'Several residents ___ for a later bus.' }, ['sense', 'example'], 'headword')).toBe(
+      'Several residents ___ for a later bus.',
+    );
+  });
+
+  it('gaps the summary so level 2 drags and level 3 types the missing word', () => {
+    expect(summaryCloze('publicly support a proposal', 'advocate')).toEqual({
+      before: 'publicly ',
+      after: ' a proposal',
+      word: 'support',
+    });
+    expect(summaryCloze('make up for a loss', 'compensate')?.word).toBe('loss');
+
+    const tiles = scaffoldFor({
+      rung: 2,
+      answer: 'advocate',
+      pool,
+      cardId: 'card-cloze',
+      mode: 'recall',
+      prompt: 'publicly support a proposal',
+      promptPool: ['weaken something gradually', 'deal with a problem directly'],
+    });
+    expect(tiles.kind).toBe('cloze-tiles');
+    if (tiles.kind !== 'cloze-tiles') {
+      return;
+    }
+    expect(tiles.before).toBe('publicly ');
+    expect(tiles.after).toBe(' a proposal');
+    expect(tiles.answer).toBe('support');
+    expect(tiles.bank).toContain('support');
+    expect(tiles.caption).toBe('advocate');
+
+    const typed = scaffoldFor({
+      rung: 3,
+      answer: 'advocate',
+      pool,
+      cardId: 'card-cloze',
+      mode: 'recall',
+      prompt: 'publicly support a proposal',
+    });
+    expect(typed).toMatchObject({
+      kind: 'cloze-type',
+      before: 'publicly ',
+      after: ' a proposal',
+      answer: 'support',
+      phrase: false,
+      caption: 'advocate',
+    });
+  });
+
+  it('marks phrase type scaffolds and keeps single-word type at rung 3', () => {
+    const single = scaffoldFor({ rung: 3, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' });
+    expect(single).toEqual({ kind: 'type', answer: 'advocate', phrase: false });
+    const phrase = scaffoldFor({ rung: 4, answer: 'publicly support', pool, cardId: 'card-1', mode: 'recall' });
+    expect(phrase).toEqual({ kind: 'type', answer: 'publicly support', phrase: true });
   });
 
   it('hides about half the words and adds one similar-length distractor from the deck', () => {

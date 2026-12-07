@@ -1,14 +1,16 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
-// user_version starts at 0. A new file is created at version 5 (decks, cards, cover_uri, profile, rung).
-// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted.
+// user_version starts at 0. A new file is created at version 6 (decks, cards, cover_uri, profile, rung).
+// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap.
 // Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
 
 import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
+
+import { answerIsPhrase } from '@/domain/ladder';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS decks (
@@ -112,7 +114,7 @@ function migrate(db: SQLiteDatabase) {
     db.execSync(
       `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
     );
-    db.execSync('PRAGMA user_version = 5;');
+    db.execSync('PRAGMA user_version = 6;');
     return;
   }
   if (version < 2) {
@@ -141,6 +143,33 @@ CREATE TABLE IF NOT EXISTS profile (
     db.execSync('ALTER TABLE cards ADD COLUMN rung INTEGER NOT NULL DEFAULT 1;');
     db.execSync('ALTER TABLE attempts ADD COLUMN assisted INTEGER NOT NULL DEFAULT 0;');
     db.execSync('PRAGMA user_version = 5;');
+  }
+  if (version < 6) {
+    migratePhraseRungs(db);
+    db.execSync('PRAGMA user_version = 6;');
+  }
+}
+
+function migratePhraseRungs(db: SQLiteDatabase) {
+  const rows =
+    db.getAllSync<{ id: string; deck_id: string; card_values: string; recipe_answer_field: string }>(
+      `SELECT c.id, c.deck_id, c."values" AS card_values, d.recipe_answer_field
+       FROM cards c
+       INNER JOIN decks d ON d.id = c.deck_id
+       WHERE c.rung = 3`,
+    ) ?? [];
+  for (const row of rows) {
+    let values: Record<string, string>;
+    try {
+      values = JSON.parse(row.card_values) as Record<string, string>;
+    } catch {
+      continue;
+    }
+    const answer = values[row.recipe_answer_field] ?? '';
+    if (!answerIsPhrase(answer)) {
+      continue;
+    }
+    db.runSync('UPDATE cards SET rung = 4 WHERE id = ? AND deck_id = ?', row.id, row.deck_id);
   }
 }
 

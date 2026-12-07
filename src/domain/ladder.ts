@@ -1,26 +1,81 @@
 // The rung stored on a card is the target. The showing can be an easier widget when
 // the answer cannot support chips or tiles. Distractors are other answers in the same deck.
 
+import { summaryCloze } from './cloze';
 import type { Mode, Rung } from './types';
 
 export type Scaffold =
   | { kind: 'chips'; options: string[]; answer: string }
   | { kind: 'tiles'; tokens: string[]; hidden: number[]; bank: string[]; answer: string }
-  | { kind: 'type'; answer: string };
+  | { kind: 'cloze-tiles'; before: string; after: string; answer: string; bank: string[]; caption: string }
+  | { kind: 'cloze-type'; before: string; after: string; answer: string; phrase: boolean; caption: string }
+  | { kind: 'type'; answer: string; phrase: boolean };
 
 export function asRung(value: unknown): Rung {
-  if (value === 1 || value === 2 || value === 3) {
+  if (value === 1 || value === 2 || value === 3 || value === 4) {
     return value;
   }
   return 1;
 }
 
-export function nextRung(rung: Rung, verdict: 'right' | 'wrong', assisted: boolean): Rung {
-  if (verdict === 'wrong') {
-    return rung === 1 ? 1 : ((rung - 1) as Rung);
+export function tokensOf(answer: string): string[] {
+  const trimmed = answer.trim();
+  if (!trimmed) {
+    return [];
   }
-  if (assisted || rung === 3) {
+  return trimmed.split(/\s+/);
+}
+
+export function answerIsPhrase(answer: string): boolean {
+  return tokensOf(answer).length >= 2;
+}
+
+/** Learner-facing level label. Stored rung 4 is shown as Level 5. */
+export function displayLevel(rung: Rung): number {
+  return rung === 4 ? 5 : rung;
+}
+
+/** One-time v5→6 remap: phrase answers at rung 3 become rung 4. */
+export function rungAfterPhraseMigration(storedRung: number, answer: string): Rung {
+  if (storedRung === 3 && answerIsPhrase(answer)) {
+    return 4;
+  }
+  return asRung(storedRung);
+}
+
+export function nextRung(
+  rung: Rung,
+  verdict: 'right' | 'wrong',
+  assisted: boolean,
+  answer: string,
+): Rung {
+  const phrase = answerIsPhrase(answer);
+  if (verdict === 'wrong') {
+    if (rung === 1) {
+      return 1;
+    }
+    if (rung === 4) {
+      return 2;
+    }
+    return (rung - 1) as Rung;
+  }
+  if (assisted) {
     return rung;
+  }
+  if (phrase) {
+    if (rung === 1) {
+      return 2;
+    }
+    if (rung === 2 || rung === 3) {
+      return 4;
+    }
+    return 4;
+  }
+  if (rung === 4) {
+    return 3;
+  }
+  if (rung >= 3) {
+    return 3;
   }
   return (rung + 1) as Rung;
 }
@@ -31,10 +86,27 @@ export function scaffoldFor(input: {
   pool: readonly string[];
   cardId: string;
   mode: Mode;
+  /** Prompt sentence shown on the card. Level 2+ gaps one word of it. */
+  prompt?: string;
+  /** Other cards' prompt sentences, used as tile distractors. */
+  promptPool?: readonly string[];
 }): Scaffold {
   const answer = input.answer;
-  if (input.mode === 'spelling' || input.rung === 3) {
-    return { kind: 'type', answer };
+  const cloze = input.prompt ? summaryCloze(input.prompt, answer) : null;
+  if (cloze && (input.mode === 'spelling' || input.rung >= 2)) {
+    const revealsAnswer = cloze.word.toLowerCase() === answer.trim().toLowerCase();
+    const caption = revealsAnswer ? '' : answer.trim();
+    if (input.mode === 'spelling' || input.rung >= 3) {
+      return clozeTypeScaffold(cloze, cloze.word, false, caption);
+    }
+    const bank = summaryTileBank(cloze.word, input.promptPool ?? [], input.pool, input.cardId);
+    return { kind: 'cloze-tiles', before: cloze.before, after: cloze.after, answer: cloze.word, bank, caption };
+  }
+  if (input.mode === 'spelling') {
+    return typeScaffold(answer);
+  }
+  if (input.rung === 3 || input.rung === 4) {
+    return typeScaffold(answer, input.rung === 4 ? answerIsPhrase(answer) : undefined);
   }
   if (input.rung === 2) {
     return tilesOrType(answer, input.pool, input.cardId);
@@ -77,10 +149,62 @@ export function nextTileHint(
   return null;
 }
 
+function typeScaffold(answer: string, phrase?: boolean): Extract<Scaffold, { kind: 'type' }> {
+  return { kind: 'type', answer, phrase: phrase ?? answerIsPhrase(answer) };
+}
+
+function clozeTypeScaffold(
+  cloze: { before: string; after: string },
+  answer: string,
+  phrase: boolean,
+  caption: string,
+): Extract<Scaffold, { kind: 'cloze-type' }> {
+  return { kind: 'cloze-type', ...cloze, answer, phrase, caption };
+}
+
+function summaryTileBank(
+  word: string,
+  promptPool: readonly string[],
+  answerPool: readonly string[],
+  cardId: string,
+): string[] {
+  const key = word.toLowerCase();
+  const seen = new Set<string>([key]);
+  const candidates: string[] = [];
+  for (const prompt of promptPool) {
+    const cloze = summaryCloze(prompt, '');
+    const next = cloze?.word ?? '';
+    const folded = next.toLowerCase();
+    if (!next || seen.has(folded)) {
+      continue;
+    }
+    seen.add(folded);
+    candidates.push(next);
+  }
+  for (const raw of answerPool) {
+    for (const token of tokensOf(raw)) {
+      const folded = token.toLowerCase();
+      if (seen.has(folded)) {
+        continue;
+      }
+      seen.add(folded);
+      candidates.push(token);
+    }
+  }
+  candidates.sort((left, right) => {
+    const distance = Math.abs(left.length - word.length) - Math.abs(right.length - word.length);
+    if (distance !== 0) {
+      return distance;
+    }
+    return compareStable(cardId, left, right);
+  });
+  return stableOrder([word, ...candidates.slice(0, 3)], cardId, 'summary-bank');
+}
+
 function tilesOrType(answer: string, pool: readonly string[], cardId: string): Scaffold {
   const tokens = tokensOf(answer);
   if (tokens.length < 2) {
-    return { kind: 'type', answer };
+    return typeScaffold(answer, false);
   }
   const hidden = hiddenIndices(tokens.length, cardId);
   const hiddenWords = hidden.map((index) => tokens[index] ?? '');
@@ -174,14 +298,6 @@ function lengthDistance(token: string, hiddenWords: readonly string[]): number {
     }
   }
   return best;
-}
-
-function tokensOf(answer: string): string[] {
-  const trimmed = answer.trim();
-  if (!trimmed) {
-    return [];
-  }
-  return trimmed.split(/\s+/);
 }
 
 function hiddenIndices(count: number, cardId: string): number[] {
