@@ -1,11 +1,12 @@
 // Tall 3:4 preview card. Flip by tapping the card; Front/Back badge; no Flip button.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { Text, View } from 'react-native';
 
-import { contentForFace, type CardFace, type Recipe } from '@/domain';
+import { contentForFace, type Recipe } from '@/domain';
 import { getCard, getDeckDetail } from '@/db/decks';
+import { FlipCard } from '@/ui/flip-card';
 import { headerCtaItems } from '@/ui/header-cta';
 import { routeParam } from '@/ui/route-param';
 import { useAppStyles } from '@/ui/theme';
@@ -41,18 +42,20 @@ export default function CardPreviewScreen() {
   const cardId = routeParam(params.cardId);
 
   const boot = useMemo(() => bootPreview(id, cardId), [cardId, id]);
-  const [face, setFace] = useState<CardFace>('front');
 
-  const content = useMemo(() => {
+  const front = useMemo(() => {
     if (!boot.recipe) {
       return { primary: '', secondary: '' };
     }
-    return contentForFace(boot.values, boot.fields, boot.recipe, face);
-  }, [boot.fields, boot.recipe, boot.values, face]);
+    return contentForFace(boot.values, boot.fields, boot.recipe, 'front');
+  }, [boot.fields, boot.recipe, boot.values]);
 
-  const flip = useCallback(() => {
-    setFace((current) => (current === 'front' ? 'back' : 'front'));
-  }, []);
+  const back = useMemo(() => {
+    if (!boot.recipe) {
+      return { primary: '', secondary: '' };
+    }
+    return contentForFace(boot.values, boot.fields, boot.recipe, 'back');
+  }, [boot.fields, boot.recipe, boot.values]);
 
   const done = useCallback(() => {
     router.back();
@@ -78,14 +81,29 @@ export default function CardPreviewScreen() {
         }}
       />
       <View style={[styles.screen, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Tap to flip" onPress={flip} style={styles.flipCard}>
-          <View style={styles.faceBadge}>
-            <Text style={styles.faceBadgeText}>{face === 'front' ? 'Front' : 'Back'}</Text>
-          </View>
-          <Text style={styles.prompt}>{content.primary}</Text>
-          {content.secondary ? <Text style={[styles.body, { marginTop: 16 }]}>{content.secondary}</Text> : null}
-          <Text style={styles.flipHint}>Tap to flip</Text>
-        </Pressable>
+        <FlipCard
+          flipOnCardPress
+          cardStyle={styles.flipCard}
+          front={
+            <>
+              <View style={styles.faceBadge}>
+                <Text style={styles.faceBadgeText}>Front</Text>
+              </View>
+              <Text style={styles.prompt}>{front.primary}</Text>
+              {front.secondary ? <Text style={[styles.body, { marginTop: 16 }]}>{front.secondary}</Text> : null}
+            </>
+          }
+          back={
+            <>
+              <View style={styles.faceBadge}>
+                <Text style={styles.faceBadgeText}>Back</Text>
+              </View>
+              <Text style={styles.prompt}>{back.primary}</Text>
+              {back.secondary ? <Text style={[styles.body, { marginTop: 16 }]}>{back.secondary}</Text> : null}
+            </>
+          }
+          flipHint={<Text style={styles.flipHint}>Tap to flip</Text>}
+        />
       </View>
     </>
   );

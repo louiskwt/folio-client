@@ -57,6 +57,7 @@ type Palette = {
   dangerWash: string;
   dangerWashPressed: string;
   good: string;
+  goodWash: string;
 };
 
 const light: Palette = {
@@ -80,6 +81,7 @@ const light: Palette = {
   dangerWash: '#fdeceb',
   dangerWashPressed: '#f9d7d4',
   good: '#1a6b45',
+  goodWash: '#e5f4ec',
 };
 
 const dark: Palette = {
@@ -103,6 +105,7 @@ const dark: Palette = {
   dangerWash: '#2a1716',
   dangerWashPressed: '#3a1f1d',
   good: '#8ed4a8',
+  goodWash: '#152218',
 };
 
 function createStyles(colors: Palette) {
@@ -763,9 +766,14 @@ function createStyles(colors: Palette) {
       borderWidth: 1,
       maxWidth: 340,
       minHeight: 440,
+      overflow: 'hidden',
       paddingHorizontal: space.xl,
       paddingVertical: space.xxl,
       width: '100%',
+    },
+    sessionFlipInner: {
+      flexGrow: 1,
+      minHeight: 360,
     },
     sessionStage: {
       flexGrow: 1,
@@ -1023,6 +1031,48 @@ function createStyles(colors: Palette) {
     },
     sessionFeedback: {
       marginTop: space.md,
+    },
+    sessionVerdictRow: {
+      alignItems: 'center',
+      borderRadius: radii.md,
+      flexDirection: 'row',
+      gap: space.sm,
+      marginTop: space.md,
+      overflow: 'hidden',
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    sessionVerdictRowGood: {
+      backgroundColor: colors.goodWash,
+    },
+    sessionVerdictRowBad: {
+      backgroundColor: colors.dangerWash,
+    },
+    sessionVerdictCheck: {
+      fontFamily: fonts.bold,
+      fontSize: 18,
+    },
+    sessionAdvanceCue: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: space.xs,
+      justifyContent: 'center',
+      marginTop: space.md,
+    },
+    sessionAdvanceCueText: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 13,
+    },
+    sessionAdvanceCueChevron: {
+      color: colors.secondary,
+      fontSize: 16,
+    },
+    sessionCardWash: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: radii.lg,
+      opacity: 0.35,
+      pointerEvents: 'none',
     },
     toolbar: {
       backgroundColor: colors.surface,

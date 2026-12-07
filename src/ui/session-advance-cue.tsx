@@ -1,0 +1,43 @@
+import { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { SymbolView } from 'expo-symbols';
+
+import { runNudge, useReducedMotion } from '@/ui/motion';
+import { usePalette, type AppStyles } from '@/ui/theme';
+
+export function SessionAdvanceCue({ visible, styles }: { visible: boolean; styles: AppStyles }) {
+  const palette = usePalette();
+  const reduced = useReducedMotion();
+  const nudgeX = useSharedValue(0);
+
+  useEffect(() => {
+    if (!visible) {
+      nudgeX.value = 0;
+      return;
+    }
+    runNudge(nudgeX, reduced);
+  }, [nudgeX, reduced, visible]);
+
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: nudgeX.value }],
+  }));
+
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <View style={styles.sessionAdvanceCue} accessibilityRole="text">
+      <Animated.View style={chevronStyle}>
+        <SymbolView
+          name="chevron.left"
+          size={14}
+          tintColor={palette.secondary}
+          fallback={<Text style={styles.sessionAdvanceCueChevron}>‹</Text>}
+        />
+      </Animated.View>
+      <Text style={styles.sessionAdvanceCueText}>Swipe left or Next</Text>
+    </View>
+  );
+}

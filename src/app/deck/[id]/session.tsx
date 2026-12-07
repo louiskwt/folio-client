@@ -4,9 +4,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Pressable, ScrollView, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import {
   checkResponse,
@@ -21,10 +27,24 @@ import {
 } from '@/domain';
 import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
 import { Button } from '@/ui/button';
+import { FlipCard } from '@/ui/flip-card';
 import { headerCtaItems } from '@/ui/header-cta';
+import {
+  motion,
+  resetMotionValues,
+  runCelebrateScale,
+  runEnter,
+  runExit,
+  runFabPop,
+  runShake,
+  springSnap,
+  useReducedMotion,
+} from '@/ui/motion';
 import { routeParam } from '@/ui/route-param';
+import { SessionAdvanceCue } from '@/ui/session-advance-cue';
 import { SessionExampleCloze } from '@/ui/session-example-cloze';
 import { SessionTileBank } from '@/ui/session-tile-bank';
+import { SessionVerdict } from '@/ui/session-verdict';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
 type FeedbackKind = 'idle' | 'right' | 'wrong' | 'note';
@@ -190,6 +210,12 @@ function CardShowing({
     () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
     [item.values, plan.fields, plan.recipe],
   );
+  const back = useMemo(
+    () => contentForFace(item.values, plan.fields, plan.recipe, 'back'),
+    [item.values, plan.fields, plan.recipe],
+  );
+  const reducedMotion = useReducedMotion();
+  const screenWidth = Dimensions.get('window').width;
   const [draft, setDraft] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [options, setOptions] = useState(() => (scaffold.kind === 'chips' ? scaffold.options : []));
@@ -207,33 +233,75 @@ function CardShowing({
   const [rungNow, setRungNow] = useState(item.rung);
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle', text: '' });
   const [tileDragging, setTileDragging] = useState(false);
+  const [burstVisible, setBurstVisible] = useState(false);
+  const [exiting, setExiting] = useState(false);
 
-  const translateX = useSharedValue(0);
+  const slideX = useSharedValue(0);
+  const cardOpacity = useSharedValue(1);
+  const effectX = useSharedValue(0);
+  const effectScale = useSharedValue(1);
+  const noteShakeX = useSharedValue(0);
+  const checkFabScale = useSharedValue(1);
+
+  useEffect(() => {
+    slideX.value = 0;
+    cardOpacity.value = 1;
+    effectX.value = 0;
+    effectScale.value = 1;
+    noteShakeX.value = 0;
+    checkFabScale.value = 1;
+    setBurstVisible(false);
+    setExiting(false);
+    runEnter(slideX, cardOpacity, reducedMotion);
+  }, [item.id, cardOpacity, checkFabScale, effectScale, effectX, noteShakeX, reducedMotion, slideX]);
+
+  const advanceAnimated = useCallback(() => {
+    if (exiting) {
+      return;
+    }
+    setExiting(true);
+    setBurstVisible(false);
+    resetMotionValues(effectX, effectScale);
+    noteShakeX.value = 0;
+    runExit(slideX, screenWidth, onAdvance, reducedMotion);
+  }, [effectScale, effectX, exiting, noteShakeX, onAdvance, reducedMotion, screenWidth, slideX]);
+
   const pan = useMemo(
     () =>
       Gesture.Pan()
+        .enabled(!exiting)
         .activeOffsetX([-24, 24])
         .failOffsetY([-18, 18])
         .onUpdate((event) => {
-          translateX.value = event.translationX;
+          slideX.value = event.translationX;
         })
         .onEnd((event) => {
           if (event.translationX <= -SWIPE_DISTANCE) {
-            translateX.value = 0;
-            runOnJS(onAdvance)();
+            runOnJS(advanceAnimated)();
           } else {
-            translateX.value = withSpring(0, { damping: 22, stiffness: 260 });
+            slideX.value = withSpring(0, springSnap);
           }
         }),
-    [onAdvance, translateX],
+    [advanceAnimated, exiting, slideX],
   );
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+
+  const cardMotionStyle = useAnimatedStyle(() => ({
+    opacity: cardOpacity.value,
+    transform: [{ translateX: slideX.value + effectX.value }, { scale: effectScale.value }],
   }));
 
   const clearScore = useCallback(() => {
-    setFeedback((current) => (current.kind === 'right' || current.kind === 'wrong' ? { kind: 'idle', text: '' } : current));
-  }, []);
+    setBurstVisible(false);
+    resetMotionValues(effectX, effectScale);
+    noteShakeX.value = 0;
+    setFeedback((current) => {
+      if (current.kind === 'right' || current.kind === 'wrong') {
+        return { kind: 'idle', text: '' };
+      }
+      return current;
+    });
+    setScored(false);
+  }, [effectScale, effectX, noteShakeX]);
 
   const onHint = useCallback(() => {
     if (hintUsed) {
@@ -273,15 +341,14 @@ function CardShowing({
   const onCheck = useCallback(() => {
     const response = responseFor(scaffold, selected, placed, draft, clozeFill);
     if (!response) {
-      setFeedback({
-        kind: 'note',
-        text:
-          scaffold.kind === 'chips'
-            ? 'Pick a response first.'
-            : scaffold.kind === 'tiles' || scaffold.kind === 'cloze-tiles'
-              ? 'Fill the blank first.'
-              : 'Type a response first.',
-      });
+      const noteText =
+        scaffold.kind === 'chips'
+          ? 'Pick a response first.'
+          : scaffold.kind === 'tiles' || scaffold.kind === 'cloze-tiles'
+            ? 'Fill the blank first.'
+            : 'Type a response first.';
+      setFeedback({ kind: 'note', text: noteText });
+      runShake(noteShakeX, motion.noteShakeAmplitude, reducedMotion);
       return;
     }
     const expected = scaffold.kind === 'tiles' ? scaffold.tokens.join(' ') : scaffold.answer;
@@ -291,6 +358,7 @@ function CardShowing({
         kind: 'note',
         text: result.reason === 'empty' ? 'Type a response first.' : 'Pick a different answer field.',
       });
+      runShake(noteShakeX, motion.noteShakeAmplitude, reducedMotion);
       return;
     }
     const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted, answer);
@@ -312,9 +380,49 @@ function CardShowing({
     }
     setFeedback({
       kind: result.verdict,
-      text: result.verdict === 'right' ? 'Correct ✅' : `The response is "${scaffold.answer.trim()}".`,
+      text: result.verdict === 'right' ? '' : `The response is "${scaffold.answer.trim()}".`,
     });
-  }, [answer, assisted, clozeFill, deckId, draft, item.id, placed, plan.recipe, rungNow, scaffold, scored, selected]);
+  }, [
+    answer,
+    assisted,
+    clozeFill,
+    deckId,
+    draft,
+    item.id,
+    noteShakeX,
+    placed,
+    plan.recipe,
+    reducedMotion,
+    rungNow,
+    scaffold,
+    scored,
+    selected,
+  ]);
+
+  useEffect(() => {
+    if (feedback.kind === 'right') {
+      setBurstVisible(true);
+      runCelebrateScale(effectScale, reducedMotion);
+      runFabPop(checkFabScale, reducedMotion);
+      const timer = setTimeout(() => setBurstVisible(false), motion.burstMs + 80);
+      return () => clearTimeout(timer);
+    }
+    if (feedback.kind === 'wrong') {
+      runShake(effectX, motion.shakeAmplitude, reducedMotion);
+      return;
+    }
+    if (feedback.kind === 'note' && feedback.text) {
+      runShake(noteShakeX, motion.noteShakeAmplitude, reducedMotion);
+    }
+  }, [
+    checkFabScale,
+    effectScale,
+    effectX,
+    feedback.kind,
+    feedback.text,
+    noteShakeX,
+    reducedMotion,
+  ]);
 
   const placeClozeWord = useCallback(
     (bankIndex: number) => {
@@ -378,8 +486,6 @@ function CardShowing({
     [clearScore, placed, scaffold],
   );
 
-  const feedbackStyle =
-    feedback.kind === 'right' ? styles.feedbackGood : feedback.kind === 'wrong' ? styles.feedbackBad : styles.meta;
   const levelName =
     scaffold.kind === 'chips'
       ? 'chips'
@@ -395,11 +501,11 @@ function CardShowing({
 
   const onCheckFab = useCallback(() => {
     if (scoredRight || scoredWrong) {
-      onAdvance();
+      advanceAnimated();
       return;
     }
     onCheck();
-  }, [onAdvance, onCheck, scoredRight, scoredWrong]);
+  }, [advanceAnimated, onCheck, scoredRight, scoredWrong]);
 
   return (
     <ScrollView
@@ -411,101 +517,145 @@ function CardShowing({
     >
       <SessionProgress current={progress.current} total={progress.total} styles={styles} />
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.sessionCard, animatedStyle]}>
-          <View>
-            <View style={styles.faceBadge}>
-              <Text style={styles.faceBadgeText}>Front</Text>
-            </View>
-            <Text style={styles.rungLabel}>
-              Level {levelLabel} · {levelName}
-            </Text>
-            {!usesCloze ? <Text style={styles.sessionPrompt}>{front.primary}</Text> : null}
-          </View>
-          {scaffold.kind === 'chips' ? (
-            <>
-              <Text style={styles.chipPrompt}>Pick the {plan.recipe.answerField}.</Text>
-              <View style={styles.chipWrap}>
-                {options.map((option) => (
-                  <Chip
-                    key={option}
-                    label={option}
-                    selected={selected === option}
+        <Animated.View style={[styles.sessionCard, cardMotionStyle]}>
+          {scoredRight ? (
+            <View style={[styles.sessionCardWash, { backgroundColor: palette.goodWash }]} />
+          ) : null}
+          {scoredWrong ? (
+            <View style={[styles.sessionCardWash, { backgroundColor: palette.dangerWash }]} />
+          ) : null}
+          <FlipCard
+            cardStyle={styles.sessionFlipInner}
+            flipHeader={
+              <View>
+                <View style={styles.faceBadge}>
+                  <Text style={styles.faceBadgeText}>Front</Text>
+                </View>
+                <Text style={styles.rungLabel}>
+                  Level {levelLabel} · {levelName}
+                </Text>
+                {!usesCloze ? <Text style={styles.sessionPrompt}>{front.primary}</Text> : null}
+              </View>
+            }
+            flipHint={
+              <View style={styles.sessionFlipHint}>
+                <Text style={styles.flipHint}>Tap to flip</Text>
+              </View>
+            }
+            front={
+              <>
+                {scaffold.kind === 'chips' ? (
+                  <>
+                    <Text style={styles.chipPrompt}>Pick the {plan.recipe.answerField}.</Text>
+                    <View style={styles.chipWrap}>
+                      {options.map((option) => (
+                        <Chip
+                          key={option}
+                          label={option}
+                          selected={selected === option}
+                          styles={styles}
+                          onPress={() => {
+                            setSelected(option);
+                            clearScore();
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </>
+                ) : null}
+                {scaffold.kind === 'cloze-tiles' || scaffold.kind === 'cloze-type' ? (
+                  <>
+                    {showMask && scaffold.kind === 'cloze-type' && scaffold.answer ? (
+                      <Text style={styles.typeHint}>{typeHintLabel(scaffold.answer)}</Text>
+                    ) : null}
+                    <SessionExampleCloze
+                      before={scaffold.before}
+                      after={scaffold.after}
+                      caption={scaffold.caption}
+                      styles={styles}
+                      paletteSecondary={palette.secondary}
+                      cardPan={pan}
+                      mode={scaffold.kind === 'cloze-tiles' ? 'tiles' : 'type'}
+                      fill={clozeFill}
+                      draft={draft}
+                      bank={bank}
+                      phrase={scaffold.kind === 'cloze-type' ? scaffold.phrase : false}
+                      scored={scored}
+                      onDraftChange={(value) => {
+                        setDraft(value);
+                        clearScore();
+                      }}
+                      onCheck={onCheck}
+                      onPlaceWord={placeClozeWord}
+                      onReturnWord={returnClozeWord}
+                      onDragActiveChange={setTileDragging}
+                    />
+                  </>
+                ) : null}
+                {scaffold.kind === 'tiles' ? (
+                  <SessionTileBank
+                    tokens={scaffold.tokens}
+                    hidden={scaffold.hidden}
+                    placed={placed}
+                    bank={bank}
+                    cardPan={pan}
                     styles={styles}
-                    onPress={() => {
-                      setSelected(option);
-                      clearScore();
-                    }}
+                    onPlaceAt={placeWordAt}
+                    onReturnWord={returnWord}
+                    onDragActiveChange={setTileDragging}
                   />
-                ))}
-              </View>
-            </>
-          ) : null}
-          {scaffold.kind === 'cloze-tiles' || scaffold.kind === 'cloze-type' ? (
-            <>
-              {showMask && scaffold.kind === 'cloze-type' && scaffold.answer ? (
-                <Text style={styles.typeHint}>{typeHintLabel(scaffold.answer)}</Text>
-              ) : null}
-              <SessionExampleCloze
-                before={scaffold.before}
-                after={scaffold.after}
-                caption={scaffold.caption}
-                styles={styles}
-                paletteSecondary={palette.secondary}
-                cardPan={pan}
-                mode={scaffold.kind === 'cloze-tiles' ? 'tiles' : 'type'}
-                fill={clozeFill}
-                draft={draft}
-                bank={bank}
-                phrase={scaffold.kind === 'cloze-type' ? scaffold.phrase : false}
-                scored={scored}
-                onDraftChange={(value) => {
-                  setDraft(value);
-                  clearScore();
-                }}
-                onCheck={onCheck}
-                onPlaceWord={placeClozeWord}
-                onReturnWord={returnClozeWord}
-                onDragActiveChange={setTileDragging}
-              />
-            </>
-          ) : null}
-          {scaffold.kind === 'tiles' ? (
-            <SessionTileBank
-              tokens={scaffold.tokens}
-              hidden={scaffold.hidden}
-              placed={placed}
-              bank={bank}
-              cardPan={pan}
-              styles={styles}
-              onPlaceAt={placeWordAt}
-              onReturnWord={returnWord}
-              onDragActiveChange={setTileDragging}
-            />
-          ) : null}
-          {scaffold.kind === 'type' ? (
-            <>
-              {showMask && answer ? <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text> : null}
-              <View style={styles.sessionTypeRow}>
-                <Text style={styles.sessionTypeLabel}>Answer ·</Text>
-                <TextInput
-                  value={draft}
-                  onChangeText={(value) => {
-                    setDraft(value);
-                    clearScore();
-                  }}
-                  style={styles.sessionTypeInput}
-                  placeholder="________"
-                  placeholderTextColor={palette.secondary}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="off"
-                  blurOnSubmit={!typePhrase}
-                  onSubmitEditing={!typePhrase && !scored ? onCheck : undefined}
-                />
-              </View>
-            </>
-          ) : null}
-          {feedback.text ? <Text style={[feedbackStyle, styles.sessionFeedback]}>{feedback.text}</Text> : null}
+                ) : null}
+                {scaffold.kind === 'type' ? (
+                  <>
+                    {showMask && answer ? <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text> : null}
+                    <View style={styles.sessionTypeRow}>
+                      <Text style={styles.sessionTypeLabel}>Answer ·</Text>
+                      <TextInput
+                        value={draft}
+                        onChangeText={(value) => {
+                          setDraft(value);
+                          clearScore();
+                        }}
+                        style={styles.sessionTypeInput}
+                        placeholder="________"
+                        placeholderTextColor={palette.secondary}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="off"
+                        blurOnSubmit={!typePhrase}
+                        onSubmitEditing={!typePhrase && !scored ? onCheck : undefined}
+                      />
+                    </View>
+                  </>
+                ) : null}
+              </>
+            }
+            back={
+              <>
+                <View style={styles.faceBadge}>
+                  <Text style={styles.faceBadgeText}>Back</Text>
+                </View>
+                <Text style={styles.sessionPrompt}>{back.primary}</Text>
+                {back.secondary ? <Text style={[styles.sessionSecondary, { marginTop: 16 }]}>{back.secondary}</Text> : null}
+              </>
+            }
+          />
+          <SessionVerdict
+            kind={feedback.kind}
+            text={
+              feedback.kind === 'note'
+                ? feedback.text
+                : feedback.kind === 'wrong'
+                  ? feedback.text
+                  : feedback.kind === 'right'
+                    ? 'Correct'
+                    : ''
+            }
+            styles={styles}
+            noteShakeX={noteShakeX}
+            showBurst={burstVisible}
+          />
+          <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
         </Animated.View>
       </GestureDetector>
       <View style={styles.sessionFabRow}>
@@ -516,7 +666,7 @@ function CardShowing({
           tint={palette.text}
           circleStyle={styles.sessionFabCircle}
           styles={styles}
-          onPress={onAdvance}
+          onPress={advanceAnimated}
         />
         <Fab
           label="Hint"
@@ -547,6 +697,7 @@ function CardShowing({
                 : styles.sessionFabCircleCheck,
           ]}
           styles={styles}
+          popScale={checkFabScale}
           onPress={onCheckFab}
         />
       </View>
@@ -585,6 +736,7 @@ function Fab({
   tint,
   circleStyle,
   styles,
+  popScale,
   onPress,
 }: {
   label: string;
@@ -593,23 +745,29 @@ function Fab({
   tint: string;
   circleStyle: StyleProp<ViewStyle>;
   styles: AppStyles;
+  popScale?: SharedValue<number>;
   onPress: () => void;
 }) {
+  const popStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: popScale?.value ?? 1 }],
+  }));
   return (
     <View style={styles.sessionFab}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        style={({ pressed }) => [circleStyle, pressed ? styles.sessionFabCirclePressed : undefined]}
-      >
-        <SymbolView
-          name={symbol}
-          size={22}
-          tintColor={tint}
-          fallback={<Text style={{ color: tint, fontSize: 20 }}>{fallback}</Text>}
-        />
-      </Pressable>
+      <Animated.View style={popStyle}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={onPress}
+          style={({ pressed }) => [circleStyle, pressed ? styles.sessionFabCirclePressed : undefined]}
+        >
+          <SymbolView
+            name={symbol}
+            size={22}
+            tintColor={tint}
+            fallback={<Text style={{ color: tint, fontSize: 20 }}>{fallback}</Text>}
+          />
+        </Pressable>
+      </Animated.View>
       <Text style={styles.sessionFabLabel}>{label}</Text>
     </View>
   );
