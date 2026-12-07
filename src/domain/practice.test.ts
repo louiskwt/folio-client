@@ -8,6 +8,7 @@ import {
   removeField,
   renameField,
 } from './fields';
+import { asRung, hintedChips, nextRung, nextTileHint, scaffoldFor } from './ladder';
 import { checkResponse, recipeIsPracticable, spellingMask } from './practice';
 import { DEFAULT_RECIPE } from './types';
 
@@ -63,6 +64,132 @@ describe('practice', () => {
   it('draws a middle dot for each letter and keeps spaces', () => {
     expect(spellingMask('a b')).toBe('· ·');
     expect(spellingMask(fixtureRows[0].headword)).toBe('········');
+  });
+});
+
+describe('ladder', () => {
+  const pool = [
+    'advocate',
+    'advise',
+    'advance',
+    'adverse',
+    'a person who publicly supports a cause or policy',
+  ];
+
+  it('moves a clean right up and a wrong down, and clamps at the ends', () => {
+    expect(nextRung(1, 'right', false)).toBe(2);
+    expect(nextRung(2, 'right', false)).toBe(3);
+    expect(nextRung(3, 'right', false)).toBe(3);
+    expect(nextRung(1, 'wrong', false)).toBe(1);
+    expect(nextRung(3, 'wrong', false)).toBe(2);
+  });
+
+  it('scores a right after help without promoting, and still demotes a wrong', () => {
+    expect(nextRung(2, 'right', true)).toBe(2);
+    expect(nextRung(2, 'wrong', true)).toBe(1);
+  });
+
+  it('reads a missing rung as chips', () => {
+    expect(asRung(undefined)).toBe(1);
+    expect(asRung(2)).toBe(2);
+    expect(asRung(4)).toBe(1);
+  });
+
+  it('picks the three same-deck answers closest in length', () => {
+    const scaffold = scaffoldFor({
+      rung: 1,
+      answer: 'advocate',
+      pool,
+      cardId: 'card-1',
+      mode: 'recall',
+    });
+    expect(scaffold.kind).toBe('chips');
+    if (scaffold.kind !== 'chips') {
+      return;
+    }
+    expect(new Set(scaffold.options)).toEqual(new Set(['advocate', 'advise', 'advance', 'adverse']));
+    expect(scaffoldFor({ rung: 1, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' })).toEqual(scaffold);
+  });
+
+  it('uses a longer answer when the deck has nothing closer', () => {
+    const longPool = ['advocate', 'one long definition', 'two long definition', 'three long definition'];
+    const scaffold = scaffoldFor({
+      rung: 1,
+      answer: 'advocate',
+      pool: longPool,
+      cardId: 'card-1',
+      mode: 'recall',
+    });
+    expect(scaffold.kind).toBe('chips');
+    if (scaffold.kind !== 'chips') {
+      return;
+    }
+    expect(scaffold.options).toContain('advocate');
+    expect(scaffold.options).toHaveLength(4);
+    expect(scaffold.options.filter((option) => option !== 'advocate').every((option) => option.includes('long'))).toBe(
+      true,
+    );
+  });
+
+  it('falls through when the deck cannot fill chips or tiles', () => {
+    expect(
+      scaffoldFor({ rung: 1, answer: 'advocate', pool: ['advocate', 'advise'], cardId: 'card-1', mode: 'recall' }).kind,
+    ).toBe('type');
+    expect(
+      scaffoldFor({ rung: 1, answer: 'publicly support', pool: ['publicly support'], cardId: 'card-1', mode: 'recall' })
+        .kind,
+    ).toBe('tiles');
+    expect(
+      scaffoldFor({ rung: 2, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' }).kind,
+    ).toBe('type');
+    expect(scaffoldFor({ rung: 3, answer: 'advocate', pool, cardId: 'card-1', mode: 'recall' }).kind).toBe('type');
+    expect(scaffoldFor({ rung: 1, answer: 'advocate', pool, cardId: 'card-1', mode: 'spelling' }).kind).toBe('type');
+  });
+
+  it('hides about half the words and adds one similar-length distractor from the deck', () => {
+    const scaffold = scaffoldFor({
+      rung: 2,
+      answer: 'publicly support a proposal',
+      pool: ['publicly support a proposal', 'weaken something gradually', 'cause'],
+      cardId: 'card-tiles',
+      mode: 'recall',
+    });
+    expect(scaffold.kind).toBe('tiles');
+    if (scaffold.kind !== 'tiles') {
+      return;
+    }
+    expect(scaffold.hidden).toHaveLength(2);
+    const hiddenWords = scaffold.hidden.map((index) => scaffold.tokens[index]);
+    for (const word of hiddenWords) {
+      expect(scaffold.bank).toContain(word);
+    }
+    const extras = scaffold.bank.filter((word) => !scaffold.tokens.some((token) => token.toLowerCase() === word.toLowerCase()));
+    expect(extras).toHaveLength(1);
+    const extra = extras[0] ?? '';
+    const distance = (word: string) => Math.min(...hiddenWords.map((hidden) => Math.abs(hidden.length - word.length)));
+    const candidates = ['weaken', 'something', 'gradually', 'cause'];
+    const best = Math.min(...candidates.map(distance));
+    expect(distance(extra)).toBe(best);
+    expect(
+      scaffoldFor({
+        rung: 2,
+        answer: 'publicly support a proposal',
+        pool: ['publicly support a proposal', 'weaken something gradually', 'cause'],
+        cardId: 'card-tiles',
+        mode: 'recall',
+      }),
+    ).toEqual(scaffold);
+  });
+
+  it('narrows chips to the answer and the first distractor', () => {
+    expect(hintedChips(['adverse', 'advocate', 'advise', 'advance'], 'advocate')).toEqual(['adverse', 'advocate']);
+  });
+
+  it('fills the first empty tile with the correct word', () => {
+    expect(
+      nextTileHint(['publicly', 'support', 'a', 'proposal'], [1, 3], ['publicly', null, 'a', null]),
+    ).toEqual({ index: 1, word: 'support' });
+    expect(nextTileHint(['publicly', 'support'], [1], ['publicly', 'support'])).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   addField,
   cardPreview,
+  asRung,
   DEFAULT_FIELDS,
   DEFAULT_RECIPE,
   moveExtraField,
@@ -21,6 +22,7 @@ import {
   type Deck,
   type Mode,
   type Recipe,
+  type Rung,
   type Verdict,
   type Visibility,
 } from '@/domain';
@@ -57,11 +59,20 @@ export type CreateDeckInput = {
   coverUri?: string | null;
 };
 
+export type SessionItem = {
+  id: string;
+  rung: Rung;
+  values: Record<string, string>;
+};
+
 export type SessionPlan = {
   title: string;
+  fields: string[];
   recipe: Recipe;
   reviewMisses: boolean;
-  cardIds: string[];
+  items: SessionItem[];
+  /** Answer-field strings for every card in this deck. Distractors are chosen from here. */
+  answerPool: string[];
 };
 
 export type StoredCard = {
@@ -134,13 +145,17 @@ function readDeckRecord(db: SQLiteDatabase, id: string): DeckRecord | null {
   );
 }
 
-type CardRecord = { id: string; position: number; card_values: string };
+type CardRecord = { id: string; position: number; rung: number; card_values: string };
 
 function readCardRecords(db: SQLiteDatabase, deckId: string): CardRecord[] {
   return db.getAllSync<CardRecord>(
-    'SELECT id, position, "values" AS card_values FROM cards WHERE deck_id = ? ORDER BY position ASC',
+    'SELECT id, position, rung, "values" AS card_values FROM cards WHERE deck_id = ? ORDER BY position ASC',
     deckId,
   );
+}
+
+function cardFrom(record: CardRecord, values: Record<string, string>): Card {
+  return { id: record.id, rung: asRung(record.rung), values };
 }
 
 function touch(db: SQLiteDatabase, deckId: string) {
@@ -175,12 +190,7 @@ function applyFields(
     return { ok: false, error: 'This deck is not on the phone.' };
   }
   const recipe = recipeOverride ?? recipeForFields(fields, recipeFrom(current));
-  const cards = readCardRecords(db, deckId).map(
-    (record): Card => ({
-      id: record.id,
-      values: parseValues(record.card_values),
-    }),
-  );
+  const cards = readCardRecords(db, deckId).map((record) => cardFrom(record, parseValues(record.card_values)));
   db.withTransactionSync(() => {
     replaceFields(db, deckId, fields);
     writeValues(db, cards, fields);
@@ -287,10 +297,7 @@ export function getExportDeck(id: string): Deck | null {
   const order: string[] = [];
   const cards = new Map<string, Card>();
   for (const stored of readCardRecords(db, id)) {
-    const card: Card = {
-      id: stored.id,
-      values: valuesForFields(parseValues(stored.card_values), fields),
-    };
+    const card = cardFrom(stored, valuesForFields(parseValues(stored.card_values), fields));
     order.push(card.id);
     cards.set(card.id, card);
   }
@@ -304,9 +311,10 @@ export function getExportDeck(id: string): Deck | null {
       answer_field: string;
       response: string;
       verdict: string;
+      assisted: number;
       created_at: number;
     }>(
-      `SELECT id, deck_id, card_id, mode, prompt_field, answer_field, response, verdict, created_at
+      `SELECT id, deck_id, card_id, mode, prompt_field, answer_field, response, verdict, assisted, created_at
        FROM attempts WHERE deck_id = ? ORDER BY created_at ASC`,
       id,
     )
@@ -320,6 +328,7 @@ export function getExportDeck(id: string): Deck | null {
         answerField: attempt.answer_field,
         response: attempt.response,
         verdict: asVerdict(attempt.verdict),
+        assisted: attempt.assisted === 1,
         createdAt: attempt.created_at,
       }),
     );
@@ -431,11 +440,8 @@ export function renameDeckField(
   if (result.to === from) {
     return { ok: true };
   }
-  const cards = readCardRecords(db, deckId).map(
-    (record): Card => ({
-      id: record.id,
-      values: renameValues(parseValues(record.card_values), from, result.to),
-    }),
+  const cards = readCardRecords(db, deckId).map((record) =>
+    cardFrom(record, renameValues(parseValues(record.card_values), from, result.to)),
   );
   db.withTransactionSync(() => {
     replaceFields(db, deckId, result.fields);
@@ -525,32 +531,47 @@ export function getSessionPlan(deckId: string): SessionPlan | null {
     return null;
   }
   const reviewMisses = record.review_misses === 1;
+  const recipe = recipeFrom(record);
+  const rows = readCardRecords(db, deckId);
   // Newest attempt wins (created_at, then rowid). A misses session keeps a card only when that verdict is "wrong".
   // "shown" and "right" drop the card out. A card with no attempts stays out too.
-  const cardIds = reviewMisses
-    ? db
-        .getAllSync<{ id: string }>(
-          `SELECT c.id
-           FROM cards c
-           WHERE c.deck_id = ?
-             AND (
-               SELECT a.verdict FROM attempts a
-               WHERE a.card_id = c.id
-               ORDER BY a.created_at DESC, a.rowid DESC
-               LIMIT 1
-             ) = 'wrong'
-           ORDER BY c.position ASC`,
-          deckId,
-        )
-        .map((card) => card.id)
-    : db
-        .getAllSync<{ id: string }>('SELECT id FROM cards WHERE deck_id = ? ORDER BY position ASC', deckId)
-        .map((card) => card.id);
+  // The answer pool still includes every card, so chips can draw distractors from outside the walk.
+  const missIds = reviewMisses
+    ? new Set(
+        db
+          .getAllSync<{ id: string }>(
+            `SELECT c.id
+             FROM cards c
+             WHERE c.deck_id = ?
+               AND (
+                 SELECT a.verdict FROM attempts a
+                 WHERE a.card_id = c.id
+                 ORDER BY a.created_at DESC, a.rowid DESC
+                 LIMIT 1
+               ) = 'wrong'
+             ORDER BY c.position ASC`,
+            deckId,
+          )
+          .map((card) => card.id),
+      )
+    : null;
+  const items: SessionItem[] = [];
+  const answerPool: string[] = [];
+  for (const row of rows) {
+    const values = parseValues(row.card_values);
+    answerPool.push(values[recipe.answerField] ?? '');
+    if (missIds && !missIds.has(row.id)) {
+      continue;
+    }
+    items.push({ id: row.id, rung: asRung(row.rung), values });
+  }
   return {
     title: record.title,
-    recipe: recipeFrom(record),
+    fields: getFields(db, deckId),
+    recipe,
     reviewMisses,
-    cardIds,
+    items,
+    answerPool,
   };
 }
 
@@ -562,13 +583,15 @@ export function recordAttempt(input: {
   answerField: string;
   response: string;
   verdict: Verdict;
+  assisted: boolean;
+  rung: Rung;
 }) {
   const db = getDatabase();
   db.withTransactionSync(() => {
     db.runSync(
       `INSERT INTO attempts (
-         id, deck_id, card_id, mode, prompt_field, answer_field, response, verdict, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         id, deck_id, card_id, mode, prompt_field, answer_field, response, verdict, assisted, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       createId(),
       input.deckId,
       input.cardId,
@@ -577,8 +600,10 @@ export function recordAttempt(input: {
       input.answerField,
       input.response,
       input.verdict,
+      input.assisted ? 1 : 0,
       Date.now(),
     );
+    db.runSync('UPDATE cards SET rung = ? WHERE id = ? AND deck_id = ?', input.rung, input.cardId, input.deckId);
     touch(db, input.deckId);
   });
 }
