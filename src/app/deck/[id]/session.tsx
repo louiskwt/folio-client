@@ -539,26 +539,28 @@ function CardShowing({
       scrollEnabled={!tileDragging}
     >
       <SessionProgress current={progress.current} total={progress.total} styles={styles} />
-      <SessionVerdict
-            kind={feedback.kind}
-            text={
-              feedback.kind === 'note'
-                ? feedback.text
-                : feedback.kind === 'wrong'
-                  ? feedback.text
-                  : feedback.kind === 'right'
-                    ? 'Correct'
-                    : ''
-            }
-            styles={styles}
-            noteShakeX={noteShakeX}
-            verdictPopScale={verdictPopScale}
-            showBurst={burstVisible}
-            placement="top"
-          />
-      <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
       <GestureDetector gesture={pan}>
         <Animated.View style={[styles.sessionSheet, cardMotionStyle]}>
+          <View style={styles.sessionVerdictOverlay} pointerEvents="box-none">
+            <SessionVerdict
+              kind={feedback.kind}
+              text={
+                feedback.kind === 'note'
+                  ? feedback.text
+                  : feedback.kind === 'wrong'
+                    ? feedback.text
+                    : feedback.kind === 'right'
+                      ? 'Correct'
+                      : ''
+              }
+              styles={styles}
+              noteShakeX={noteShakeX}
+              verdictPopScale={verdictPopScale}
+              showBurst={burstVisible}
+              placement="overlay"
+            />
+            <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} overlay />
+          </View>
           <FlipCard
             faceStyle={styles.sessionCard}
             washColor={scoredRight ? palette.goodWash : scoredWrong ? palette.dangerWash : null}

@@ -761,7 +761,23 @@ function createStyles(colors: Palette) {
     sessionSheet: {
       alignSelf: 'center',
       maxWidth: 340,
+      position: 'relative',
       width: '100%',
+    },
+    sessionVerdictOverlay: {
+      gap: space.xs,
+      left: space.lg,
+      pointerEvents: 'box-none',
+      position: 'absolute',
+      right: space.lg,
+      top: space.md,
+      zIndex: 4,
+    },
+    sessionVerdictOverlayRow: {
+      marginTop: 0,
+    },
+    sessionAdvanceCueOverlay: {
+      marginTop: 0,
     },
     sessionCard: {
       backgroundColor: colors.surface,

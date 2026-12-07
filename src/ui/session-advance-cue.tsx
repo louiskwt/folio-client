@@ -6,7 +6,15 @@ import { SymbolView } from 'expo-symbols';
 import { runNudge, useReducedMotion } from '@/ui/motion';
 import { usePalette, type AppStyles } from '@/ui/theme';
 
-export function SessionAdvanceCue({ visible, styles }: { visible: boolean; styles: AppStyles }) {
+export function SessionAdvanceCue({
+  visible,
+  styles,
+  overlay = false,
+}: {
+  visible: boolean;
+  styles: AppStyles;
+  overlay?: boolean;
+}) {
   const palette = usePalette();
   const reduced = useReducedMotion();
   const nudgeX = useSharedValue(0);
@@ -30,7 +38,10 @@ export function SessionAdvanceCue({ visible, styles }: { visible: boolean; style
   }
 
   return (
-    <View style={[styles.sessionVerdictTopSlot, styles.sessionAdvanceCue]} accessibilityRole="text">
+    <View
+      style={[overlay ? styles.sessionAdvanceCueOverlay : styles.sessionVerdictTopSlot, styles.sessionAdvanceCue]}
+      accessibilityRole="text"
+    >
       <Animated.View style={chevronStyle}>
         <SymbolView
           name="chevron.left"

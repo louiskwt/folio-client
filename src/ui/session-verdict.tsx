@@ -22,10 +22,11 @@ export function SessionVerdict({
   noteShakeX: SharedValue<number>;
   verdictPopScale: SharedValue<number>;
   showBurst: boolean;
-  /** `top` pins the scored banner in the upper card so the keyboard does not cover it. */
-  placement?: 'top' | 'inline';
+  /** `overlay` floats on the card without shifting layout. */
+  placement?: 'top' | 'inline' | 'overlay';
 }) {
   const palette = usePalette();
+  const overlay = placement === 'overlay';
   const hero = placement === 'top' && (kind === 'right' || kind === 'wrong');
 
   const noteStyle = useAnimatedStyle(() => ({
@@ -40,9 +41,12 @@ export function SessionVerdict({
     return null;
   }
 
+  const rowExtra = overlay ? styles.sessionVerdictOverlayRow : undefined;
+  const wrapStyle = overlay ? undefined : placement === 'top' ? styles.sessionVerdictTopSlot : undefined;
+
   if (kind === 'note') {
     return (
-      <Animated.View style={[placement === 'top' ? styles.sessionVerdictTopSlot : undefined, noteStyle]}>
+      <Animated.View style={[wrapStyle, noteStyle]}>
         <Text style={[styles.meta, styles.sessionNoteBanner]}>{text}</Text>
       </Animated.View>
     );
@@ -50,21 +54,36 @@ export function SessionVerdict({
 
   if (kind === 'right') {
     const row = (
-      <View style={[hero ? styles.sessionVerdictHero : styles.sessionVerdictRow, styles.sessionVerdictRowGood]}>
+      <View
+        style={[
+          overlay || !hero ? styles.sessionVerdictRow : styles.sessionVerdictHero,
+          rowExtra,
+          styles.sessionVerdictRowGood,
+        ]}
+      >
         <CelebrateBurst active={showBurst} colors={[palette.good, palette.tabActive]} />
         <SymbolView
           name="checkmark.circle.fill"
-          size={hero ? 36 : 28}
+          size={overlay ? 26 : hero ? 36 : 28}
           tintColor={palette.good}
-          fallback={<Text style={[styles.sessionVerdictCheck, { color: palette.good, fontSize: hero ? 32 : 24 }]}>✓</Text>}
+          fallback={
+            <Text style={[styles.sessionVerdictCheck, { color: palette.good, fontSize: overlay ? 22 : hero ? 32 : 24 }]}>
+              ✓
+            </Text>
+          }
         />
-        <Text style={[hero ? styles.sessionVerdictHeroTitle : styles.feedbackGood, styles.sessionVerdictHeroLabel]}>
+        <Text
+          style={[
+            hero && !overlay ? styles.sessionVerdictHeroTitle : styles.feedbackGood,
+            styles.sessionVerdictHeroLabel,
+          ]}
+        >
           Correct
         </Text>
       </View>
     );
     return (
-      <Animated.View style={[styles.sessionVerdictTopSlot, popStyle]}>
+      <Animated.View style={[wrapStyle, popStyle]}>
         {row}
       </Animated.View>
     );
@@ -72,20 +91,37 @@ export function SessionVerdict({
 
   if (kind === 'wrong') {
     const row = (
-      <View style={[hero ? styles.sessionVerdictHero : styles.sessionVerdictRow, styles.sessionVerdictRowBad]}>
+      <View
+        style={[
+          overlay || !hero ? styles.sessionVerdictRow : styles.sessionVerdictHero,
+          rowExtra,
+          styles.sessionVerdictRowBad,
+        ]}
+      >
         <SymbolView
           name="xmark.circle.fill"
-          size={hero ? 36 : 28}
+          size={overlay ? 26 : hero ? 36 : 28}
           tintColor={palette.danger}
-          fallback={<Text style={[styles.sessionVerdictCheck, { color: palette.danger, fontSize: hero ? 32 : 24 }]}>×</Text>}
+          fallback={
+            <Text style={[styles.sessionVerdictCheck, { color: palette.danger, fontSize: overlay ? 22 : hero ? 32 : 24 }]}>
+              ×
+            </Text>
+          }
         />
-        <Text style={[hero ? styles.sessionVerdictHeroWrong : styles.feedbackBad, styles.sessionVerdictHeroLabel, { flex: 1 }]}>
+        <Text
+          numberOfLines={overlay ? 2 : undefined}
+          style={[
+            hero && !overlay ? styles.sessionVerdictHeroWrong : styles.feedbackBad,
+            styles.sessionVerdictHeroLabel,
+            { flex: 1 },
+          ]}
+        >
           {text}
         </Text>
       </View>
     );
     return (
-      <Animated.View style={[styles.sessionVerdictTopSlot, popStyle]}>
+      <Animated.View style={[wrapStyle, popStyle]}>
         {row}
       </Animated.View>
     );
