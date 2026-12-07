@@ -1,5 +1,5 @@
 // Finite carousel. Skip and swipe advance without a verdict. Check scores the scaffold
-// and is the only control that moves the card's rung. Hint and flip mark the showing assisted.
+// and is the only control that moves the card's rung. Hint marks the showing assisted; flip does not reveal the answer.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -15,7 +15,7 @@ import {
   nextRung,
   nextTileHint,
   scaffoldFor,
-  spellingMask,
+  typeHintLabel,
   type Scaffold,
 } from '@/domain';
 import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
@@ -58,7 +58,7 @@ export default function SessionScreen() {
 
   const count = plan?.items.length ?? 0;
   const ended = ready && plan != null && count > 0 && index >= count;
-  const title = ended || count === 0 ? 'Session' : `Session · ${index + 1} / ${count}`;
+  const title = 'Session';
   const item = plan && index < count ? plan.items[index] : undefined;
 
   return (
@@ -107,7 +107,15 @@ export default function SessionScreen() {
           </View>
         </View>
       ) : item ? (
-        <CardShowing key={item.id} deckId={id} item={item} plan={plan} styles={styles} onAdvance={advance} />
+        <CardShowing
+          key={item.id}
+          deckId={id}
+          item={item}
+          plan={plan}
+          progress={{ current: index + 1, total: count }}
+          styles={styles}
+          onAdvance={advance}
+        />
       ) : (
         <View style={styles.screen} />
       )}
@@ -115,16 +123,43 @@ export default function SessionScreen() {
   );
 }
 
+function SessionProgress({
+  current,
+  total,
+  styles,
+}: {
+  current: number;
+  total: number;
+  styles: AppStyles;
+}) {
+  const fraction = total > 0 ? Math.min(1, current / total) : 0;
+  return (
+    <View style={styles.sessionProgressBlock} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: current }}>
+      <View style={styles.sessionProgressRow}>
+        <Text style={styles.meta}>Progress</Text>
+        <Text style={styles.meta}>
+          {current} / {total}
+        </Text>
+      </View>
+      <View style={styles.sessionProgressTrack}>
+        <View style={[styles.sessionProgressFill, { width: `${fraction * 100}%` }]} />
+      </View>
+    </View>
+  );
+}
+
 function CardShowing({
   deckId,
   item,
   plan,
+  progress,
   styles,
   onAdvance,
 }: {
   deckId: string;
   item: SessionItem;
   plan: SessionPlan;
+  progress: { current: number; total: number };
   styles: AppStyles;
   onAdvance: () => void;
 }) {
@@ -145,12 +180,6 @@ function CardShowing({
     () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
     [item.values, plan.fields, plan.recipe],
   );
-  const back = useMemo(
-    () => contentForFace(item.values, plan.fields, plan.recipe, 'back'),
-    [item.values, plan.fields, plan.recipe],
-  );
-
-  const [face, setFace] = useState<'front' | 'back'>('front');
   const [draft, setDraft] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [options, setOptions] = useState(() => (scaffold.kind === 'chips' ? scaffold.options : []));
@@ -190,11 +219,6 @@ function CardShowing({
 
   const clearScore = useCallback(() => {
     setFeedback((current) => (current.kind === 'right' || current.kind === 'wrong' ? { kind: 'idle', text: '' } : current));
-  }, []);
-
-  const flip = useCallback(() => {
-    setAssisted(true);
-    setFace((current) => (current === 'front' ? 'back' : 'front'));
   }, []);
 
   const onHint = useCallback(() => {
@@ -269,7 +293,7 @@ function CardShowing({
     }
     setFeedback({
       kind: result.verdict,
-      text: result.verdict === 'right' ? 'Matched.' : `The response is "${scaffold.answer.trim()}".`,
+      text: result.verdict === 'right' ? 'Correct ✅' : `The response is "${scaffold.answer.trim()}".`,
     });
   }, [assisted, deckId, draft, item.id, placed, plan.recipe, rungNow, scaffold, scored, selected]);
 
@@ -311,6 +335,18 @@ function CardShowing({
   const feedbackStyle =
     feedback.kind === 'right' ? styles.feedbackGood : feedback.kind === 'wrong' ? styles.feedbackBad : styles.meta;
   const levelName = scaffold.kind === 'chips' ? 'chips' : scaffold.kind === 'tiles' ? 'tiles' : 'type';
+  const typeSingleWord =
+    scaffold.kind === 'type' && answer.trim().split(/\s+/).filter(Boolean).length === 1;
+  const scoredRight = scored && feedback.kind === 'right';
+  const scoredWrong = scored && feedback.kind === 'wrong';
+
+  const onCheckFab = useCallback(() => {
+    if (scoredRight || scoredWrong) {
+      onAdvance();
+      return;
+    }
+    onCheck();
+  }, [onAdvance, onCheck, scoredRight, scoredWrong]);
 
   return (
     <ScrollView
@@ -319,27 +355,19 @@ function CardShowing({
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
+      <SessionProgress current={progress.current} total={progress.total} styles={styles} />
       <GestureDetector gesture={pan}>
         <Animated.View style={[styles.sessionCard, animatedStyle]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Tap to flip" onPress={flip}>
+          <View>
             <View style={styles.faceBadge}>
-              <Text style={styles.faceBadgeText}>{face === 'front' ? 'Front' : 'Back'}</Text>
+              <Text style={styles.faceBadgeText}>Front</Text>
             </View>
-            {face === 'front' ? (
-              <>
-                <Text style={styles.rungLabel}>
-                  Level {item.rung} · {levelName}
-                </Text>
-                <Text style={styles.sessionPrompt}>{front.primary}</Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.sessionPrompt}>{back.primary}</Text>
-                {back.secondary ? <Text style={styles.sessionSecondary}>{back.secondary}</Text> : null}
-              </>
-            )}
-          </Pressable>
-          {face === 'front' && scaffold.kind === 'chips' ? (
+            <Text style={styles.rungLabel}>
+              Level {item.rung} · {levelName}
+            </Text>
+            <Text style={styles.sessionPrompt}>{front.primary}</Text>
+          </View>
+          {scaffold.kind === 'chips' ? (
             <>
               <Text style={styles.chipPrompt}>Pick the {plan.recipe.answerField}.</Text>
               <View style={styles.chipWrap}>
@@ -358,7 +386,7 @@ function CardShowing({
               </View>
             </>
           ) : null}
-          {face === 'front' && scaffold.kind === 'tiles' && hidden ? (
+          {scaffold.kind === 'tiles' && hidden ? (
             <View style={styles.tileStack}>
               <View style={styles.chipWrap}>
                 {scaffold.tokens.map((token, tokenIndex) => {
@@ -399,9 +427,9 @@ function CardShowing({
               </View>
             </View>
           ) : null}
-          {face === 'front' && scaffold.kind === 'type' ? (
+          {scaffold.kind === 'type' ? (
             <>
-              {showMask && answer ? <Text style={styles.mask}>{spellingMask(answer)}</Text> : null}
+              {showMask && answer ? <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text> : null}
               <TextInput
                 value={draft}
                 onChangeText={(value) => {
@@ -414,19 +442,11 @@ function CardShowing({
                 autoCapitalize="none"
                 autoCorrect={false}
                 autoComplete="off"
-                onSubmitEditing={onCheck}
+                onSubmitEditing={typeSingleWord && !scored ? onCheck : undefined}
               />
             </>
           ) : null}
           {feedback.text ? <Text style={[feedbackStyle, styles.sessionFeedback]}>{feedback.text}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tap to flip"
-            onPress={flip}
-            style={styles.sessionFlipHint}
-          >
-            <Text style={styles.flipHint}>Tap to flip</Text>
-          </Pressable>
         </Animated.View>
       </GestureDetector>
       <View style={styles.sessionFabRow}>
@@ -449,13 +469,26 @@ function CardShowing({
           onPress={onHint}
         />
         <Fab
-          label="Check"
-          symbol="checkmark"
-          fallback="✓"
-          tint={palette.tabActiveText}
-          circleStyle={[styles.sessionFabCircle, styles.sessionFabCircleCheck]}
+          label={scoredRight || scoredWrong ? 'Next' : 'Check'}
+          symbol={scoredRight || scoredWrong ? 'arrow.right' : 'checkmark'}
+          fallback={scoredRight || scoredWrong ? '→' : '✓'}
+          tint={
+            scoredRight
+              ? palette.background
+              : scoredWrong
+                ? palette.background
+                : palette.tabActiveText
+          }
+          circleStyle={[
+            styles.sessionFabCircle,
+            scoredRight
+              ? styles.sessionFabCircleGood
+              : scoredWrong
+                ? styles.sessionFabCircleBad
+                : styles.sessionFabCircleCheck,
+          ]}
           styles={styles}
-          onPress={onCheck}
+          onPress={onCheckFab}
         />
       </View>
     </ScrollView>
@@ -496,7 +529,7 @@ function Fab({
   onPress,
 }: {
   label: string;
-  symbol: 'xmark' | 'lightbulb' | 'checkmark';
+  symbol: 'xmark' | 'lightbulb' | 'checkmark' | 'arrow.right';
   fallback: string;
   tint: string;
   circleStyle: StyleProp<ViewStyle>;

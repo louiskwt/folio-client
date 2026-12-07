@@ -775,6 +775,27 @@ function createStyles(colors: Palette) {
       paddingHorizontal: space.lg,
       paddingTop: space.md,
     },
+    sessionProgressBlock: {
+      gap: space.sm,
+      width: '100%',
+    },
+    sessionProgressRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    sessionProgressTrack: {
+      backgroundColor: colors.surfacePressed,
+      borderRadius: radii.pill,
+      height: 6,
+      overflow: 'hidden',
+      width: '100%',
+    },
+    sessionProgressFill: {
+      backgroundColor: colors.tabActive,
+      borderRadius: radii.pill,
+      height: '100%',
+    },
     sessionEnd: {
       flex: 1,
       gap: space.lg,
@@ -828,6 +849,26 @@ function createStyles(colors: Palette) {
     },
     sessionFabCircleCheck: {
       backgroundColor: colors.tabActive,
+    },
+    sessionFabCircleGood: {
+      backgroundColor: colors.good,
+    },
+    sessionFabCircleBad: {
+      backgroundColor: colors.danger,
+    },
+    sessionFabIconOnGood: {
+      color: colors.background,
+    },
+    sessionFabIconOnBad: {
+      color: colors.background,
+    },
+    typeHint: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 15,
+      letterSpacing: 0.5,
+      lineHeight: 22,
+      marginTop: space.md,
     },
     sessionFabCirclePressed: {
       opacity: 0.72,

@@ -9,7 +9,7 @@ import {
   renameField,
 } from './fields';
 import { asRung, hintedChips, nextRung, nextTileHint, scaffoldFor } from './ladder';
-import { checkResponse, recipeIsPracticable, spellingMask } from './practice';
+import { checkResponse, recipeIsPracticable, spellingMask, typeHintLabel } from './practice';
 import { DEFAULT_RECIPE } from './types';
 
 const fixtureRows = [
@@ -64,6 +64,11 @@ describe('practice', () => {
   it('draws a middle dot for each letter and keeps spaces', () => {
     expect(spellingMask('a b')).toBe('· ·');
     expect(spellingMask(fixtureRows[0].headword)).toBe('········');
+  });
+
+  it('labels a type hint with word count and first-letter blanks', () => {
+    expect(typeHintLabel('advocate')).toBe('1 word | a _ _ _ _ _ _ _');
+    expect(typeHintLabel('publicly support')).toBe('2 words | p _ _ _ _ _ _ _ | s _ _ _ _ _ _');
   });
 });
 
