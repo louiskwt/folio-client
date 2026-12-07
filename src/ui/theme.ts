@@ -57,6 +57,7 @@ type Palette = {
   dangerWash: string;
   dangerWashPressed: string;
   good: string;
+  goodWash: string;
 };
 
 const light: Palette = {
@@ -80,6 +81,7 @@ const light: Palette = {
   dangerWash: '#fdeceb',
   dangerWashPressed: '#f9d7d4',
   good: '#1a6b45',
+  goodWash: '#e5f4ec',
 };
 
 const dark: Palette = {
@@ -103,6 +105,7 @@ const dark: Palette = {
   dangerWash: '#2a1716',
   dangerWashPressed: '#3a1f1d',
   good: '#8ed4a8',
+  goodWash: '#152218',
 };
 
 function createStyles(colors: Palette) {
@@ -753,16 +756,33 @@ function createStyles(colors: Palette) {
     },
     sessionFlipHint: {
       alignItems: 'center',
-      marginTop: 'auto',
+      width: '100%',
+    },
+    sessionSheet: {
+      alignSelf: 'center',
+      maxWidth: 340,
+      position: 'relative',
+      width: '100%',
+    },
+    sessionVerdictOverlay: {
+      gap: space.xs,
+      left: space.lg,
+      pointerEvents: 'box-none',
+      position: 'absolute',
+      right: space.lg,
+      top: space.md,
+      zIndex: 4,
+    },
+    sessionVerdictOverlayRow: {
+      marginTop: 0,
     },
     sessionCard: {
-      alignSelf: 'center',
       backgroundColor: colors.surface,
       borderColor: colors.border,
       borderRadius: radii.lg,
       borderWidth: 1,
-      maxWidth: 340,
       minHeight: 440,
+      overflow: 'hidden',
       paddingHorizontal: space.xl,
       paddingVertical: space.xxl,
       width: '100%',
@@ -1023,6 +1043,72 @@ function createStyles(colors: Palette) {
     },
     sessionFeedback: {
       marginTop: space.md,
+    },
+    sessionVerdictRow: {
+      alignItems: 'center',
+      borderRadius: radii.md,
+      flexDirection: 'row',
+      gap: space.sm,
+      marginTop: space.md,
+      overflow: 'hidden',
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    sessionVerdictRowGood: {
+      backgroundColor: colors.goodWash,
+    },
+    sessionVerdictRowBad: {
+      backgroundColor: colors.dangerWash,
+    },
+    sessionVerdictCheck: {
+      fontFamily: fonts.bold,
+      fontSize: 18,
+    },
+    sessionCardWash: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: radii.lg,
+      opacity: 0.55,
+      pointerEvents: 'none',
+    },
+    sessionVerdictTopSlot: {
+      marginBottom: space.md,
+      width: '100%',
+      zIndex: 2,
+    },
+    sessionVerdictHero: {
+      alignItems: 'center',
+      borderRadius: radii.lg,
+      flexDirection: 'row',
+      gap: space.md,
+      minHeight: 72,
+      overflow: 'hidden',
+      paddingHorizontal: space.lg,
+      paddingVertical: space.lg,
+      width: '100%',
+    },
+    sessionVerdictHeroTitle: {
+      fontFamily: fonts.bold,
+      color: colors.good,
+      fontSize: 24,
+      letterSpacing: -0.5,
+    },
+    sessionVerdictHeroWrong: {
+      fontFamily: fonts.semibold,
+      color: colors.danger,
+      fontSize: 17,
+      lineHeight: 24,
+    },
+    sessionVerdictHeroLabel: {
+      marginTop: 0,
+    },
+    sessionNoteBanner: {
+      backgroundColor: colors.surfacePressed,
+      borderRadius: radii.md,
+      fontSize: 15,
+      lineHeight: 20,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      textAlign: 'center',
     },
     toolbar: {
       backgroundColor: colors.surface,
