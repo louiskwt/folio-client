@@ -13,10 +13,12 @@ export function SessionAdvanceCue({ visible, styles }: { visible: boolean; style
 
   useEffect(() => {
     if (!visible) {
-      nudgeX.value = 0;
       return;
     }
-    runNudge(nudgeX, reduced);
+    const frame = requestAnimationFrame(() => {
+      runNudge(nudgeX, reduced);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [nudgeX, reduced, visible]);
 
   const chevronStyle = useAnimatedStyle(() => ({

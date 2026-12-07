@@ -10,12 +10,17 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { easeFlip, easeOut, motion, useReducedMotion } from '@/ui/motion';
+import { usePalette } from '@/ui/theme';
 
 type FlipCardProps = {
   front: ReactNode;
   back: ReactNode;
   onFaceChange?: (face: 'front' | 'back') => void;
   cardStyle?: StyleProp<ViewStyle>;
+  /** Chrome applied to both faces so the border turns with the sheet. */
+  faceStyle?: StyleProp<ViewStyle>;
+  /** Tinted wash drawn inside each face (verdict color). */
+  washColor?: string | null;
   /** Full-card press flips (Preview). */
   flipOnCardPress?: boolean;
   /** Pressable header on the front face (badge / prompt). */
@@ -64,11 +69,14 @@ export function FlipCard({
   back,
   onFaceChange,
   cardStyle,
+  faceStyle,
+  washColor,
   flipOnCardPress = false,
   flipHeader,
   flipBackHeader,
   flipHint,
 }: FlipCardProps) {
+  const palette = usePalette();
   const reduced = useReducedMotion();
   const crossfadeOnly = reduced || Platform.OS === 'web';
   const [showingBack, setShowingBack] = useState(false);
@@ -169,6 +177,15 @@ export function FlipCard({
     };
   });
 
+  const edgeStyle = useAnimatedStyle(() => {
+    if (crossfadeOnly) {
+      return { opacity: 0 };
+    }
+    return {
+      opacity: interpolate(spin.value, [0, 90, 180], [0, 0.9, 0]),
+    };
+  });
+
   const backFaceStyle = useAnimatedStyle(() => {
     if (crossfadeOnly) {
       const drift = interpolate(crossfade.value, [0, 1], [6, 0]);
@@ -201,9 +218,12 @@ export function FlipCard({
     <Animated.View style={[styles.perspective, cardStyle, shellStyle]}>
       <View style={styles.stage}>
         <Animated.View
-          style={[styles.face, styles.faceColumn, frontFaceStyle]}
+          style={[styles.face, styles.faceColumn, faceStyle, styles.face3d, frontFaceStyle]}
           pointerEvents={showingBack || flipping ? 'none' : 'auto'}
         >
+          {washColor ? (
+            <View pointerEvents="none" style={[styles.wash, { backgroundColor: washColor }]} />
+          ) : null}
           {flipHeader ? (
             <FlipPressable
               label="Tap to flip"
@@ -219,9 +239,12 @@ export function FlipCard({
           {renderFlipHint('Tap to flip')}
         </Animated.View>
         <Animated.View
-          style={[styles.face, styles.faceColumn, styles.faceBack, backFaceStyle]}
+          style={[styles.face, styles.faceColumn, styles.faceBack, faceStyle, styles.face3d, backFaceStyle]}
           pointerEvents={showingBack && !flipping ? 'auto' : 'none'}
         >
+          {washColor ? (
+            <View pointerEvents="none" style={[styles.wash, { backgroundColor: washColor }]} />
+          ) : null}
           {flipBackHeader ? (
             <FlipPressable
               label="Tap to flip back"
@@ -236,6 +259,10 @@ export function FlipCard({
           <View style={styles.faceBody}>{back}</View>
           {renderFlipHint('Tap to flip back')}
         </Animated.View>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.paperEdge, { backgroundColor: palette.text }, edgeStyle]}
+        />
       </View>
     </Animated.View>
   );
@@ -277,6 +304,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     minHeight: STAGE_MIN_HEIGHT,
   },
+  face3d: {
+    overflow: 'visible',
+  },
   faceBack: {
     bottom: 0,
     left: 0,
@@ -292,5 +322,18 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     paddingTop: 12,
     width: '100%',
+  },
+  wash: {
+    ...StyleSheet.absoluteFill,
+    opacity: 0.55,
+  },
+  paperEdge: {
+    alignSelf: 'center',
+    borderRadius: 2,
+    bottom: 12,
+    position: 'absolute',
+    top: 12,
+    width: 3,
+    zIndex: 2,
   },
 });

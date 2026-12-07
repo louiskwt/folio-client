@@ -257,17 +257,13 @@ function CardShowing({
   const verdictPopScale = useSharedValue(1);
 
   useEffect(() => {
-    slideX.value = 0;
-    cardOpacity.value = 1;
-    effectX.value = 0;
-    effectScale.value = 1;
-    noteShakeX.value = 0;
-    checkFabScale.value = 1;
-    verdictPopScale.value = 1;
     setBurstVisible(false);
     setExiting(false);
-    runEnter(slideX, cardOpacity, reducedMotion);
-  }, [item.id, cardOpacity, checkFabScale, effectScale, effectX, noteShakeX, reducedMotion, slideX, verdictPopScale]);
+    const frame = requestAnimationFrame(() => {
+      runEnter(slideX, cardOpacity, reducedMotion);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cardOpacity, item.id, reducedMotion, slideX]);
 
   const scrollVerdictIntoView = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -543,15 +539,7 @@ function CardShowing({
       scrollEnabled={!tileDragging}
     >
       <SessionProgress current={progress.current} total={progress.total} styles={styles} />
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.sessionCard, cardMotionStyle]}>
-          {scoredRight ? (
-            <View style={[styles.sessionCardWash, { backgroundColor: palette.goodWash }]} />
-          ) : null}
-          {scoredWrong ? (
-            <View style={[styles.sessionCardWash, { backgroundColor: palette.dangerWash }]} />
-          ) : null}
-          <SessionVerdict
+      <SessionVerdict
             kind={feedback.kind}
             text={
               feedback.kind === 'note'
@@ -568,9 +556,12 @@ function CardShowing({
             showBurst={burstVisible}
             placement="top"
           />
-          <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
+      <SessionAdvanceCue visible={scoredRight || scoredWrong} styles={styles} />
+      <GestureDetector gesture={pan}>
+        <Animated.View style={[styles.sessionSheet, cardMotionStyle]}>
           <FlipCard
-            cardStyle={styles.sessionFlipInner}
+            faceStyle={styles.sessionCard}
+            washColor={scoredRight ? palette.goodWash : scoredWrong ? palette.dangerWash : null}
             flipHeader={
               <View>
                 <View style={styles.faceBadge}>

@@ -55,11 +55,13 @@ function BurstMark({
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = 0;
-    progress.value = withDelay(
-      delay,
-      withTiming(1, { duration: motion.burstMs - delay, easing: easeOut }),
-    );
+    const frame = requestAnimationFrame(() => {
+      progress.value = withDelay(
+        delay,
+        withTiming(1, { duration: Math.max(1, motion.burstMs - delay), easing: easeOut }),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
   }, [delay, progress]);
 
   const style = useAnimatedStyle(() => {

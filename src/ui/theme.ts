@@ -758,22 +758,21 @@ function createStyles(colors: Palette) {
       alignItems: 'center',
       width: '100%',
     },
-    sessionCard: {
+    sessionSheet: {
       alignSelf: 'center',
+      maxWidth: 340,
+      width: '100%',
+    },
+    sessionCard: {
       backgroundColor: colors.surface,
       borderColor: colors.border,
       borderRadius: radii.lg,
       borderWidth: 1,
-      maxWidth: 340,
       minHeight: 440,
       overflow: 'hidden',
       paddingHorizontal: space.xl,
       paddingVertical: space.xxl,
       width: '100%',
-    },
-    sessionFlipInner: {
-      flexGrow: 1,
-      minHeight: 360,
     },
     sessionStage: {
       flexGrow: 1,
