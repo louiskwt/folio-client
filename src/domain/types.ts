@@ -8,8 +8,8 @@ export type Mode = 'recall' | 'spelling';
 
 export type Verdict = 'right' | 'wrong' | 'shown';
 
-/** Mastery ladder. 1 is chips, 2 is tiles, 3 is type. */
-export type Rung = 1 | 2 | 3;
+/** Mastery ladder. 1 chips, 2 tiles, 3 single-word type, 4 phrase type (shown as Level 5). */
+export type Rung = 1 | 2 | 3 | 4;
 
 export type Visibility = 'private' | 'public';
 

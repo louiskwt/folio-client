@@ -6,21 +6,73 @@ import type { Mode, Rung } from './types';
 export type Scaffold =
   | { kind: 'chips'; options: string[]; answer: string }
   | { kind: 'tiles'; tokens: string[]; hidden: number[]; bank: string[]; answer: string }
-  | { kind: 'type'; answer: string };
+  | { kind: 'type'; answer: string; phrase: boolean };
 
 export function asRung(value: unknown): Rung {
-  if (value === 1 || value === 2 || value === 3) {
+  if (value === 1 || value === 2 || value === 3 || value === 4) {
     return value;
   }
   return 1;
 }
 
-export function nextRung(rung: Rung, verdict: 'right' | 'wrong', assisted: boolean): Rung {
-  if (verdict === 'wrong') {
-    return rung === 1 ? 1 : ((rung - 1) as Rung);
+export function tokensOf(answer: string): string[] {
+  const trimmed = answer.trim();
+  if (!trimmed) {
+    return [];
   }
-  if (assisted || rung === 3) {
+  return trimmed.split(/\s+/);
+}
+
+export function answerIsPhrase(answer: string): boolean {
+  return tokensOf(answer).length >= 2;
+}
+
+/** Learner-facing level label. Stored rung 4 is shown as Level 5. */
+export function displayLevel(rung: Rung): number {
+  return rung === 4 ? 5 : rung;
+}
+
+/** One-time v5→6 remap: phrase answers at rung 3 become rung 4. */
+export function rungAfterPhraseMigration(storedRung: number, answer: string): Rung {
+  if (storedRung === 3 && answerIsPhrase(answer)) {
+    return 4;
+  }
+  return asRung(storedRung);
+}
+
+export function nextRung(
+  rung: Rung,
+  verdict: 'right' | 'wrong',
+  assisted: boolean,
+  answer: string,
+): Rung {
+  const phrase = answerIsPhrase(answer);
+  if (verdict === 'wrong') {
+    if (rung === 1) {
+      return 1;
+    }
+    if (rung === 4) {
+      return 2;
+    }
+    return (rung - 1) as Rung;
+  }
+  if (assisted) {
     return rung;
+  }
+  if (phrase) {
+    if (rung === 1) {
+      return 2;
+    }
+    if (rung === 2 || rung === 3) {
+      return 4;
+    }
+    return 4;
+  }
+  if (rung === 4) {
+    return 3;
+  }
+  if (rung >= 3) {
+    return 3;
   }
   return (rung + 1) as Rung;
 }
@@ -33,8 +85,11 @@ export function scaffoldFor(input: {
   mode: Mode;
 }): Scaffold {
   const answer = input.answer;
-  if (input.mode === 'spelling' || input.rung === 3) {
-    return { kind: 'type', answer };
+  if (input.mode === 'spelling') {
+    return typeScaffold(answer);
+  }
+  if (input.rung === 3 || input.rung === 4) {
+    return typeScaffold(answer, input.rung === 4 ? answerIsPhrase(answer) : undefined);
   }
   if (input.rung === 2) {
     return tilesOrType(answer, input.pool, input.cardId);
@@ -77,10 +132,14 @@ export function nextTileHint(
   return null;
 }
 
+function typeScaffold(answer: string, phrase?: boolean): Extract<Scaffold, { kind: 'type' }> {
+  return { kind: 'type', answer, phrase: phrase ?? answerIsPhrase(answer) };
+}
+
 function tilesOrType(answer: string, pool: readonly string[], cardId: string): Scaffold {
   const tokens = tokensOf(answer);
   if (tokens.length < 2) {
-    return { kind: 'type', answer };
+    return typeScaffold(answer, false);
   }
   const hidden = hiddenIndices(tokens.length, cardId);
   const hiddenWords = hidden.map((index) => tokens[index] ?? '');
@@ -174,14 +233,6 @@ function lengthDistance(token: string, hiddenWords: readonly string[]): number {
     }
   }
   return best;
-}
-
-function tokensOf(answer: string): string[] {
-  const trimmed = answer.trim();
-  if (!trimmed) {
-    return [];
-  }
-  return trimmed.split(/\s+/);
 }
 
 function hiddenIndices(count: number, cardId: string): number[] {

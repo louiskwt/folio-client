@@ -11,6 +11,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 
 import {
   checkResponse,
   contentForFace,
+  displayLevel,
   hintedChips,
   nextRung,
   nextTileHint,
@@ -22,6 +23,7 @@ import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } fro
 import { Button } from '@/ui/button';
 import { headerCtaItems } from '@/ui/header-cta';
 import { routeParam } from '@/ui/route-param';
+import { SessionTileBank } from '@/ui/session-tile-bank';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
 type FeedbackKind = 'idle' | 'right' | 'wrong' | 'note';
@@ -193,6 +195,7 @@ function CardShowing({
   const [scored, setScored] = useState(false);
   const [rungNow, setRungNow] = useState(item.rung);
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'idle', text: '' });
+  const [tileDragging, setTileDragging] = useState(false);
 
   const translateX = useSharedValue(0);
   const pan = useMemo(
@@ -274,7 +277,7 @@ function CardShowing({
       });
       return;
     }
-    const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted);
+    const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted, answer);
     recordAttempt({
       deckId,
       cardId: item.id,
@@ -295,22 +298,24 @@ function CardShowing({
       kind: result.verdict,
       text: result.verdict === 'right' ? 'Correct ✅' : `The response is "${scaffold.answer.trim()}".`,
     });
-  }, [assisted, deckId, draft, item.id, placed, plan.recipe, rungNow, scaffold, scored, selected]);
+  }, [answer, assisted, deckId, draft, item.id, placed, plan.recipe, rungNow, scaffold, scored, selected]);
 
-  const placeWord = useCallback(
-    (bankIndex: number) => {
+  const placeWordAt = useCallback(
+    (bankIndex: number, tokenIndex: number) => {
+      if (scaffold.kind !== 'tiles' || !scaffold.hidden.includes(tokenIndex)) {
+        return;
+      }
       const word = bank[bankIndex];
-      const hole = placed.indexOf(null);
-      if (!word || hole < 0) {
+      if (!word || placed[tokenIndex]) {
         return;
       }
       const next = placed.slice();
-      next[hole] = word;
+      next[tokenIndex] = word;
       setPlaced(next);
       setBank(withoutIndex(bank, bankIndex));
       clearScore();
     },
-    [bank, clearScore, placed],
+    [bank, clearScore, placed, scaffold],
   );
 
   const returnWord = useCallback(
@@ -331,12 +336,11 @@ function CardShowing({
     [clearScore, placed, scaffold],
   );
 
-  const hidden = scaffold.kind === 'tiles' ? new Set(scaffold.hidden) : null;
   const feedbackStyle =
     feedback.kind === 'right' ? styles.feedbackGood : feedback.kind === 'wrong' ? styles.feedbackBad : styles.meta;
   const levelName = scaffold.kind === 'chips' ? 'chips' : scaffold.kind === 'tiles' ? 'tiles' : 'type';
-  const typeSingleWord =
-    scaffold.kind === 'type' && answer.trim().split(/\s+/).filter(Boolean).length === 1;
+  const levelLabel = displayLevel(item.rung);
+  const typePhrase = scaffold.kind === 'type' && scaffold.phrase;
   const scoredRight = scored && feedback.kind === 'right';
   const scoredWrong = scored && feedback.kind === 'wrong';
 
@@ -354,6 +358,7 @@ function CardShowing({
       contentContainerStyle={styles.sessionStage}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
+      scrollEnabled={!tileDragging}
     >
       <SessionProgress current={progress.current} total={progress.total} styles={styles} />
       <GestureDetector gesture={pan}>
@@ -363,7 +368,7 @@ function CardShowing({
               <Text style={styles.faceBadgeText}>Front</Text>
             </View>
             <Text style={styles.rungLabel}>
-              Level {item.rung} · {levelName}
+              Level {levelLabel} · {levelName}
             </Text>
             <Text style={styles.sessionPrompt}>{front.primary}</Text>
           </View>
@@ -386,64 +391,40 @@ function CardShowing({
               </View>
             </>
           ) : null}
-          {scaffold.kind === 'tiles' && hidden ? (
-            <View style={styles.tileStack}>
-              <View style={styles.chipWrap}>
-                {scaffold.tokens.map((token, tokenIndex) => {
-                  const filled = placed[tokenIndex];
-                  if (hidden.has(tokenIndex) && !filled) {
-                    return <View key={`blank-${tokenIndex}`} style={styles.tileBlank} />;
-                  }
-                  if (hidden.has(tokenIndex) && filled) {
-                    return (
-                      <Pressable
-                        key={`filled-${tokenIndex}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${filled}`}
-                        onPress={() => returnWord(tokenIndex)}
-                        style={styles.tileBlankFilled}
-                      >
-                        <Text style={styles.chipLabel}>{filled}</Text>
-                      </Pressable>
-                    );
-                  }
-                  return (
-                    <View key={`given-${tokenIndex}`} style={styles.tileBlankFilled}>
-                      <Text style={styles.chipLabel}>{token}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-              <View style={styles.chipWrap}>
-                {bank.map((word, bankIndex) => (
-                  <Chip
-                    key={`${word}-${bankIndex}`}
-                    label={word}
-                    selected={false}
-                    styles={styles}
-                    onPress={() => placeWord(bankIndex)}
-                  />
-                ))}
-              </View>
-            </View>
+          {scaffold.kind === 'tiles' ? (
+            <SessionTileBank
+              tokens={scaffold.tokens}
+              hidden={scaffold.hidden}
+              placed={placed}
+              bank={bank}
+              cardPan={pan}
+              styles={styles}
+              onPlaceAt={placeWordAt}
+              onReturnWord={returnWord}
+              onDragActiveChange={setTileDragging}
+            />
           ) : null}
           {scaffold.kind === 'type' ? (
             <>
               {showMask && answer ? <Text style={styles.typeHint}>{typeHintLabel(answer)}</Text> : null}
-              <TextInput
-                value={draft}
-                onChangeText={(value) => {
-                  setDraft(value);
-                  clearScore();
-                }}
-                style={styles.sessionInput}
-                placeholder="Type the response"
-                placeholderTextColor={palette.secondary}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="off"
-                onSubmitEditing={typeSingleWord && !scored ? onCheck : undefined}
-              />
+              <View style={styles.sessionTypeRow}>
+                <Text style={styles.sessionTypeLabel}>Answer ·</Text>
+                <TextInput
+                  value={draft}
+                  onChangeText={(value) => {
+                    setDraft(value);
+                    clearScore();
+                  }}
+                  style={styles.sessionTypeInput}
+                  placeholder="Type here"
+                  placeholderTextColor={palette.secondary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="off"
+                  blurOnSubmit={!typePhrase}
+                  onSubmitEditing={!typePhrase && !scored ? onCheck : undefined}
+                />
+              </View>
             </>
           ) : null}
           {feedback.text ? <Text style={[feedbackStyle, styles.sessionFeedback]}>{feedback.text}</Text> : null}
