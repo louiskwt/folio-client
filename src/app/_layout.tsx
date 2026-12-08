@@ -55,6 +55,7 @@ export default function RootLayout() {
         <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'card' }} />
         <Stack.Screen name="deck/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
+        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       </Stack>
     </GestureHandlerRootView>
   );

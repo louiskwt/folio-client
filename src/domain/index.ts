@@ -6,16 +6,23 @@ export { contentForFace, faceForField, fieldForFace } from './faces';
 export {
   addField,
   cardPreview,
+  cardValuesError,
+  fieldValueError,
   isFaceHeading,
+  MAX_FIELDS,
+  MAX_REFLECTION_WORDS,
+  MAX_WORDS,
   moveExtraField,
   moveField,
   recipeForFields,
+  reflectionError,
   removeField,
   renameField,
   renameValues,
   reorderExtraFields,
   validateFieldName,
   valuesForFields,
+  wordCount,
 } from './fields';
 export { buildExport, exportBaseName, flattenLineCell, parseFolioJson, quizletCard, toAnki, toCsv, toFolioJson, toMarkdown, toQuizlet } from './export';
 export {
@@ -29,9 +36,43 @@ export {
   scaffoldFor,
   tokensOf,
 } from './ladder';
+export { asksBoolean, booleanChallenge } from './boolean';
 export { checkResponse, recipeIsPracticable, sessionHint, spellingMask, typeHintLabel } from './practice';
+export {
+  cardIsMastered,
+  desiredWholeTargets,
+  explainMemory,
+  formatDue,
+  gradeMemory,
+  initialMemory,
+  PRACTICE_CAP,
+  ratingFor,
+  REVIEW_CAP,
+  selectDueTargets,
+  spanStillPresent,
+  stateLabel,
+} from './schedule';
+export { activityGrid, ACTIVITY_DAYS, masteryCounts } from './activity';
+export { toneFromRgba } from './tone';
 export { DEFAULT_FIELDS, DEFAULT_RECIPE } from './types';
 export type { Scaffold } from './ladder';
 export type { CardFace, FaceContent } from './faces';
-export type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Rung, Verdict, Visibility } from './types';
+export type { BooleanChallenge } from './boolean';
+export type { ActivityCell, MasteryCounts } from './activity';
+export type { GradeName, ScheduleExplanation, SessionKind } from './schedule';
+export type {
+  Attempt,
+  Card,
+  CardTag,
+  CoverTone,
+  Deck,
+  DeckParent,
+  MemoryState,
+  Mode,
+  RecallTarget,
+  Recipe,
+  Rung,
+  Verdict,
+  Visibility,
+} from './types';
 export type { BuiltExport, ExportFormat } from './export';

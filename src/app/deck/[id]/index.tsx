@@ -2,10 +2,11 @@
 
 import { Image } from 'expo-image';
 import { FlashList } from '@shopify/flash-list';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
 
+import { deckStats, discoveryConfigured, type DeckStats } from '@/api/discovery';
 import { recipeIsPracticable } from '@/domain';
 import {
   addDeckField,
@@ -14,7 +15,8 @@ import {
   removeDeckField,
   renameDeckField,
   reorderDeckExtraFields,
-  setReviewMisses,
+  setBothSides,
+  setFieldTested,
   updateTitle,
   type DeckDetail,
 } from '@/db/decks';
@@ -64,6 +66,7 @@ export default function DeckScreen() {
   const [fieldName, setFieldName] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [stats, setStats] = useState<DeckStats | null>(null);
 
   const reload = useCallback(() => {
     setDetail(getDeckDetail(id));
@@ -77,6 +80,24 @@ export default function DeckScreen() {
       setLoaded(true);
     }, [id]),
   );
+
+  useEffect(() => {
+    if (!detail || detail.visibility !== 'public' || !discoveryConfigured()) {
+      setStats(null);
+      return;
+    }
+    let cancelled = false;
+    deckStats(id)
+      .then((next) => {
+        if (!cancelled) setStats(next);
+      })
+      .catch(() => {
+        if (!cancelled) setStats(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail, id]);
 
   const openCard = useCallback(
     (cardId: string) => {
@@ -94,7 +115,15 @@ export default function DeckScreen() {
   }, [id]);
 
   const openSession = useCallback(() => {
-    router.push({ pathname: '/deck/[id]/session', params: { id } });
+    router.push({ pathname: '/deck/[id]/session', params: { id, kind: 'practice' } });
+  }, [id]);
+
+  const openReview = useCallback(() => {
+    router.push({ pathname: '/deck/[id]/session', params: { id, kind: 'review' } });
+  }, [id]);
+
+  const openSchedule = useCallback(() => {
+    router.push(`/deck/${id}/schedule` as Href);
   }, [id]);
 
   const openExport = useCallback(() => {
@@ -152,9 +181,17 @@ export default function DeckScreen() {
     reload();
   }, [id, reload, title]);
 
-  const toggleReview = useCallback(
+  const toggleSides = useCallback(
     (enabled: boolean) => {
-      setReviewMisses(id, enabled);
+      setBothSides(id, enabled);
+      reload();
+    },
+    [id, reload],
+  );
+
+  const onToggleTest = useCallback(
+    (name: string, tested: boolean) => {
+      setFieldTested(id, name, tested);
       reload();
     },
     [id, reload],
@@ -194,7 +231,13 @@ export default function DeckScreen() {
         {detail.parentTitle ? (
           <Text style={styles.meta}>Remix of {detail.parentTitle}. Edits stay on this copy.</Text>
         ) : null}
-        <Text style={styles.meta}>{detail.visibility === 'public' ? 'Public · on this phone' : 'Private'}</Text>
+        <Text style={styles.meta}>
+          {detail.visibility === 'public'
+            ? stats
+              ? `Public · ${stats.learners} studied · ${stats.mastered} mastered`
+              : 'Public · on this phone'
+            : 'Private'}
+        </Text>
         <Text style={styles.label}>Title</Text>
         <TextInput
           value={title}
@@ -215,6 +258,8 @@ export default function DeckScreen() {
           onRename={onRename}
           onReorderExtras={onReorderExtras}
           onRemove={onRemove}
+          tested={detail.tested}
+          onToggleTest={onToggleTest}
         />
         <Text style={styles.body}>
           Ask {detail.recipe.promptField}, check {detail.recipe.answerField}, {detail.recipe.mode}.
@@ -225,17 +270,19 @@ export default function DeckScreen() {
         <Button label="Change recipe" onPress={openRecipe} styles={styles} />
         <View style={styles.switchRow}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.rowTitle}>Review misses</Text>
-            <Text style={styles.meta}>Only cards whose latest attempt was wrong.</Text>
+            <Text style={styles.rowTitle}>Both sides</Text>
+            <Text style={styles.meta}>Also ask the answer back toward the prompt. Turning this off keeps that memory.</Text>
           </View>
           <Switch
-            value={detail.reviewMisses}
-            onValueChange={toggleReview}
+            value={detail.bothSides}
+            onValueChange={toggleSides}
             trackColor={{ false: palette.border, true: palette.accent }}
           />
         </View>
         <View style={styles.buttonRow}>
           <Button label="Practice" kind="primary" onPress={openSession} styles={styles} disabled={!canPractice} />
+          <Button label="Review" onPress={openReview} styles={styles} disabled={!canPractice} />
+          <Button label="Schedule" onPress={openSchedule} styles={styles} />
           <Button label="Export" onPress={openExport} styles={styles} />
           <Button label="Add card" onPress={addCard} styles={styles} />
         </View>
@@ -253,14 +300,18 @@ export default function DeckScreen() {
     onRemove,
     openExport,
     openRecipe,
+    onToggleTest,
+    openReview,
+    openSchedule,
     openSession,
     palette.accent,
     palette.border,
     palette.secondary,
     saveTitle,
     styles,
+    stats,
     title,
-    toggleReview,
+    toggleSides,
   ]);
 
   const footer = useMemo(

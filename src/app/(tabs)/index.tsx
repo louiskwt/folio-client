@@ -1,7 +1,7 @@
 // Private library: 2-column masonry of portrait deck tiles. Header is Folio + add only.
 
 import { FlashList } from '@shopify/flash-list';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -98,7 +98,12 @@ export default function HomeScreen() {
         </View>
         <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
       </View>
-      <HomeProfile profile={profile} deckCount={decks.length} styles={styles} />
+      <HomeProfile
+        profile={profile}
+        deckCount={decks.length}
+        styles={styles}
+        onPress={() => router.push('/profile' as Href)}
+      />
       {decks.length === 0 ? (
         empty
       ) : (

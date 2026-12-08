@@ -6,7 +6,21 @@
 import { indexCards } from './deck';
 import { valuesForFields } from './fields';
 import { asRung } from './ladder';
-import type { Attempt, Card, Deck, DeckParent, Mode, Recipe, Rung, Verdict, Visibility } from './types';
+import { cardIsMastered, initialMemory } from './schedule';
+import type {
+  Attempt,
+  Card,
+  CardTag,
+  Deck,
+  DeckParent,
+  MemoryState,
+  Mode,
+  RecallTarget,
+  Recipe,
+  Rung,
+  Verdict,
+  Visibility,
+} from './types';
 
 export type ExportFormat = 'folio' | 'markdown' | 'csv' | 'anki' | 'quizlet';
 
@@ -35,8 +49,12 @@ type FolioFile = {
     fields: string[];
     recipe: Recipe;
     reviewMisses: boolean;
+    bothSides?: boolean;
+    fieldTested?: Record<string, boolean>;
     cards: FolioCardFile[];
     attempts: Attempt[];
+    targets?: RecallTarget[];
+    tags?: CardTag[];
   };
 };
 
@@ -104,8 +122,12 @@ export function toFolioJson(deck: Deck): string {
       fields: deck.fields,
       recipe: deck.recipe,
       reviewMisses: deck.reviewMisses,
+      bothSides: deck.bothSides,
+      fieldTested: deck.fieldTested,
       cards,
       attempts: deck.attempts,
+      targets: deck.targets,
+      tags: deck.tags,
     },
   };
   return JSON.stringify(file, null, 2);
@@ -236,12 +258,111 @@ export function parseFolioJson(source: string): Deck {
     fields: body.fields as string[],
     recipe,
     reviewMisses: body.reviewMisses,
+    bothSides: body.bothSides === true,
+    fieldTested: readFieldTested(body.fieldTested, body.fields as string[], recipe),
     order: indexed.order,
     cards: indexed.cards,
     attempts,
+    targets: readTargets(body.targets, cards, attempts, recipe),
+    tags: readTags(body.tags),
     createdAt: 0,
     updatedAt: 0,
   };
+}
+
+function readFieldTested(
+  value: unknown,
+  fields: readonly string[],
+  recipe: Recipe,
+): Record<string, boolean> {
+  const tested: Record<string, boolean> = {};
+  const given = isRecord(value) ? value : null;
+  for (const field of fields) {
+    if (given && typeof given[field] === 'boolean') {
+      tested[field] = given[field] as boolean;
+    } else {
+      tested[field] = field === recipe.promptField || field === recipe.answerField;
+    }
+  }
+  return tested;
+}
+
+function readTags(value: unknown): CardTag[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const tags: CardTag[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.cardId !== 'string' || typeof item.tagId !== 'string' || typeof item.name !== 'string') {
+      continue;
+    }
+    tags.push({ cardId: item.cardId, tagId: item.tagId, name: item.name });
+  }
+  return tags;
+}
+
+function readMemory(value: unknown, now: number, mastered: boolean): MemoryState {
+  if (!isRecord(value) || typeof value.due !== 'number' || typeof value.state !== 'number') {
+    return initialMemory(mastered, now);
+  }
+  return {
+    due: value.due,
+    stability: typeof value.stability === 'number' ? value.stability : 0,
+    difficulty: typeof value.difficulty === 'number' ? value.difficulty : 0,
+    scheduledDays: typeof value.scheduledDays === 'number' ? value.scheduledDays : 0,
+    learningSteps: typeof value.learningSteps === 'number' ? value.learningSteps : 0,
+    reps: typeof value.reps === 'number' ? value.reps : 0,
+    lapses: typeof value.lapses === 'number' ? value.lapses : 0,
+    state: value.state,
+    lastReview: typeof value.lastReview === 'number' ? value.lastReview : null,
+  };
+}
+
+function readTargets(
+  value: unknown,
+  cards: readonly Card[],
+  attempts: readonly Attempt[],
+  recipe: Recipe,
+): RecallTarget[] {
+  const now = Date.now();
+  if (Array.isArray(value)) {
+    const targets: RecallTarget[] = [];
+    for (const item of value) {
+      if (
+        !isRecord(item) ||
+        typeof item.id !== 'string' ||
+        typeof item.cardId !== 'string' ||
+        typeof item.promptField !== 'string' ||
+        typeof item.answerField !== 'string'
+      ) {
+        continue;
+      }
+      const span = typeof item.span === 'string' && item.span.length > 0 ? item.span : null;
+      targets.push({
+        id: item.id,
+        cardId: item.cardId,
+        promptField: item.promptField,
+        answerField: item.answerField,
+        span,
+        suspended: item.suspended === true,
+        memory: readMemory(item.memory, now, false),
+      });
+    }
+    return targets;
+  }
+  const latest = new Map<string, Verdict>();
+  for (const attempt of attempts) {
+    latest.set(attempt.cardId, attempt.verdict);
+  }
+  return cards.map((card) => ({
+    id: `target-${card.id}-forward`,
+    cardId: card.id,
+    promptField: recipe.promptField,
+    answerField: recipe.answerField,
+    span: null,
+    suspended: false,
+    memory: initialMemory(cardIsMastered(card.rung, latest.get(card.id) ?? null), now),
+  }));
 }
 
 function asVisibility(value: unknown): Visibility {

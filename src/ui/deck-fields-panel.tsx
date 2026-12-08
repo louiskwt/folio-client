@@ -9,7 +9,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import type { Recipe } from '@/domain';
-import { isFaceHeading } from '@/domain';
+import { isFaceHeading, MAX_FIELDS } from '@/domain';
 import { usePalette, type AppStyles } from '@/ui/theme';
 
 export type CardFaceTab = 'front' | 'back';
@@ -83,15 +83,19 @@ const ExtraSlot = memo(function ExtraSlot({
   count,
   styles,
   onRename,
+  tested,
   onRemove,
+  onToggleTest,
   onDragReorder,
 }: {
   name: string;
   index: number;
   count: number;
+  tested: boolean;
   styles: AppStyles;
   onRename: (from: string, next: string) => boolean;
   onRemove: (name: string) => void;
+  onToggleTest: (name: string, tested: boolean) => void;
   onDragReorder: (fromIndex: number, toIndex: number) => void;
 }) {
   const palette = usePalette();
@@ -113,6 +117,7 @@ const ExtraSlot = memo(function ExtraSlot({
   }, [draft, name, onRename]);
 
   const remove = useCallback(() => onRemove(name), [name, onRemove]);
+  const toggleTest = useCallback(() => onToggleTest(name, !tested), [name, onToggleTest, tested]);
 
   const applyReorder = useCallback(
     (fromIndex: number, toIndex: number) => {
@@ -171,9 +176,9 @@ const ExtraSlot = memo(function ExtraSlot({
           style={styles.fieldNameInput}
           autoCapitalize="none"
         />
-        <View style={styles.typeChip}>
-          <Text style={styles.typeChipText}>Text</Text>
-        </View>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: tested }} onPress={toggleTest} style={styles.typeChip}>
+          <Text style={styles.typeChipText}>{tested ? 'Test' : 'Context'}</Text>
+        </Pressable>
         <Pressable accessibilityLabel={`Remove ${name}`} accessibilityRole="button" onPress={remove} style={styles.smallHit}>
           <SymbolView
             name={'trash' as 'plus'}
@@ -198,6 +203,8 @@ type DeckFieldsPanelProps = {
   onRename: (from: string, next: string) => boolean;
   onReorderExtras: (orderedExtras: string[]) => void;
   onRemove: (name: string) => void;
+  tested: Readonly<Record<string, boolean>>;
+  onToggleTest: (name: string, tested: boolean) => void;
 };
 
 export const DeckFieldsPanel = memo(function DeckFieldsPanel({
@@ -211,6 +218,8 @@ export const DeckFieldsPanel = memo(function DeckFieldsPanel({
   onRename,
   onReorderExtras,
   onRemove,
+  tested,
+  onToggleTest,
 }: DeckFieldsPanelProps) {
   const palette = usePalette();
   const [expanded, setExpanded] = useState(false);
@@ -298,7 +307,9 @@ export const DeckFieldsPanel = memo(function DeckFieldsPanel({
                   count={extras.length}
                   styles={styles}
                   onRename={onRename}
+                  tested={tested[name] === true}
                   onRemove={onRemove}
+                  onToggleTest={onToggleTest}
                   onDragReorder={onDragReorder}
                 />
               );
@@ -329,7 +340,7 @@ export const DeckFieldsPanel = memo(function DeckFieldsPanel({
             <Text style={styles.addFieldDashedText}>Add field</Text>
           </Pressable>
           <Text style={styles.meta}>
-            Heading stays locked on top. Add extras for hints or cues — they show under the heading on both faces.
+            {fields.length} / {MAX_FIELDS} fields. Headings are tested. An extra stays context until you mark it Test — tags are separate and are never asked.
           </Text>
         </View>
       ) : null}
