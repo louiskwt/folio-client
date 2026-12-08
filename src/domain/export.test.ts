@@ -48,8 +48,12 @@ const deck: Deck = {
   fields: ['headword', 'sense', 'example'],
   recipe: { promptField: 'sense', answerField: 'headword', mode: 'spelling' },
   reviewMisses: false,
+  bothSides: false,
+  fieldTested: { headword: true, sense: true, example: false },
   order: indexed.order,
   cards: indexed.cards,
+  targets: [],
+  tags: [],
   attempts: [
     {
       id: 'attempt-1',

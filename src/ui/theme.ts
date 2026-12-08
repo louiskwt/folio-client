@@ -46,6 +46,12 @@ type Palette = {
   tabActive: string;
   /** Label on a filled tabActive chip (Front|Back selected). */
   tabActiveText: string;
+  /** Switch track when the control is on. Lavender, same family as the active tab. */
+  switchOn: string;
+  /** Switch track when the control is off. A visible gray, not the page background. */
+  switchOff: string;
+  /** Knob on an on-switch. Dark on the light lavender, white on the deep lavender. */
+  switchThumbOn: string;
   tabInactive: string;
   tabBar: string;
   /**
@@ -75,6 +81,9 @@ const light: Palette = {
   ctaText: '#ffffff',
   tabActive: '#4f5d95',
   tabActiveText: '#ffffff',
+  switchOn: '#4f5d95',
+  switchOff: '#c8c8c6',
+  switchThumbOn: '#ffffff',
   tabInactive: '#6b7280',
   tabBar: '#ffffff',
   danger: '#b42318',
@@ -99,6 +108,9 @@ const dark: Palette = {
   ctaText: '#ffffff',
   tabActive: '#c4c8ff',
   tabActiveText: '#0f0f0f',
+  switchOn: '#c4c8ff',
+  switchOff: '#63666d',
+  switchThumbOn: '#1a1c1a',
   tabInactive: '#9ca3af',
   tabBar: '#1a1a1a',
   danger: '#ff8e8a',
@@ -585,6 +597,13 @@ function createStyles(colors: Palette) {
     tileCover: {
       ...StyleSheet.absoluteFill,
     },
+    tileCoverCopy: {
+      ...StyleSheet.absoluteFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: space.lg,
+      paddingVertical: space.xl,
+    },
     tileTitleOnly: {
       alignItems: 'center',
       aspectRatio: tileAspect,
@@ -605,26 +624,6 @@ function createStyles(colors: Palette) {
       fontSize: 13,
       marginTop: space.sm,
       textAlign: 'center',
-    },
-    tileCoverMeta: {
-      ...text,
-      color: '#ffffff',
-      fontSize: 13,
-      marginTop: space.sm,
-      textAlign: 'center',
-      textShadowColor: 'rgba(0,0,0,0.55)',
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3,
-    },
-    tileCoverTitle: {
-      fontFamily: fonts.bold,
-      color: '#ffffff',
-      fontSize: 18,
-      letterSpacing: -0.4,
-      textAlign: 'center',
-      textShadowColor: 'rgba(0,0,0,0.55)',
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3,
     },
     iconButton: {
       alignItems: 'center',

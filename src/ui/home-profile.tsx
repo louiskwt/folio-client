@@ -3,7 +3,7 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { memo, useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Profile } from '@/db/profile';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
@@ -12,6 +12,7 @@ type HomeProfileProps = {
   profile: Profile;
   deckCount: number;
   styles?: AppStyles;
+  onPress?: () => void;
 };
 
 function initialFor(name: string): string {
@@ -23,6 +24,7 @@ export const HomeProfile = memo(function HomeProfile({
   profile,
   deckCount,
   styles: stylesProp,
+  onPress,
 }: HomeProfileProps) {
   const themeStyles = useAppStyles();
   const styles = stylesProp ?? themeStyles;
@@ -33,7 +35,7 @@ export const HomeProfile = memo(function HomeProfile({
   const initial = useMemo(() => initialFor(profile.name), [profile.name]);
 
   return (
-    <View style={styles.homeProfile}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Open profile" onPress={onPress} style={styles.homeProfile}>
       <View style={styles.homeAvatar}>
         {profile.avatarUri ? (
           <Image source={{ uri: profile.avatarUri }} style={styles.homeAvatarImage} contentFit="cover" />
@@ -58,6 +60,6 @@ export const HomeProfile = memo(function HomeProfile({
         </View>
         <Text style={styles.homeDecksMeta}>{decksLabel}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 });

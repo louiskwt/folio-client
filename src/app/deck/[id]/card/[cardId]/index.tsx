@@ -16,8 +16,17 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { faceForField, fieldForFace, valuesForFields, type CardFace, type Recipe } from '@/domain';
+import { faceForField, fieldForFace, MAX_WORDS, valuesForFields, wordCount, type CardFace, type Recipe } from '@/domain';
 import { deleteCard, getCard, getDeckDetail, saveCard } from '@/db/decks';
+import {
+  addCardTag,
+  addSpanTarget,
+  listCardTags,
+  relatedCards,
+  removeCardTag,
+  type CardTagRow,
+  type RelatedCard,
+} from '@/db/memory';
 import { FieldSelectSheet } from '@/ui/field-select-sheet';
 import { headerCtaItems } from '@/ui/header-cta';
 import { routeParam } from '@/ui/route-param';
@@ -72,11 +81,20 @@ export default function CardEditScreen() {
   const [activeField, setActiveField] = useState(boot.activeField);
   const [fieldPickerOpen, setFieldPickerOpen] = useState(false);
   const [valuesKey, setValuesKey] = useState(cardId);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [tags, setTags] = useState<CardTagRow[]>(() => (isNew ? [] : listCardTags(cardId)));
+  const [related, setRelated] = useState<RelatedCard[]>(() => (isNew ? [] : relatedCards(cardId)));
+  const [tagDraft, setTagDraft] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState(cardId);
 
   if (valuesKey !== cardId) {
     setValuesKey(cardId);
     setValues(boot.values);
     setActiveField(boot.activeField);
+    setSavedId(cardId);
+    setTags(cardId === 'new' ? [] : listCardTags(cardId));
+    setRelated(cardId === 'new' ? [] : relatedCards(cardId));
   }
 
   const face: CardFace = useMemo(() => {
@@ -92,18 +110,67 @@ export default function CardEditScreen() {
     [activeField],
   );
 
+  const persist = useCallback((): string | null => {
+    const saved = saveCard(id, savedId, values);
+    if (!saved.ok) {
+      setFormError(saved.error);
+      return null;
+    }
+    setFormError(null);
+    if (saved.id !== savedId) {
+      setSavedId(saved.id);
+    }
+    return saved.id;
+  }, [id, savedId, values]);
+
   const save = useCallback(() => {
-    saveCard(id, cardId, values);
+    if (!persist()) return;
     router.back();
-  }, [cardId, id, values]);
+  }, [persist]);
 
   const openPreview = useCallback(() => {
-    const savedId = saveCard(id, cardId, values);
-    if (isNew && savedId !== cardId) {
-      router.replace({ pathname: '/deck/[id]/card/[cardId]', params: { id, cardId: savedId } });
+    const nextId = persist();
+    if (!nextId) return;
+    if (isNew && nextId !== cardId) {
+      router.replace({ pathname: '/deck/[id]/card/[cardId]', params: { id, cardId: nextId } });
     }
-    router.push(`/deck/${id}/card/${savedId}/preview` as Href);
-  }, [cardId, id, isNew, values]);
+    router.push(`/deck/${id}/card/${nextId}/preview` as Href);
+  }, [cardId, id, isNew, persist]);
+
+  const recallSelection = useCallback(() => {
+    const nextId = persist();
+    if (!nextId || !activeField) return;
+    const text = (values[activeField] ?? '').slice(selection.start, selection.end);
+    const result = addSpanTarget(id, nextId, activeField, text);
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
+    setFormError(null);
+  }, [activeField, id, persist, selection.end, selection.start, values]);
+
+  const addTag = useCallback(() => {
+    const nextId = persist();
+    if (!nextId) return;
+    const result = addCardTag(nextId, tagDraft);
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
+    setTagDraft('');
+    setFormError(null);
+    setTags(listCardTags(nextId));
+    setRelated(relatedCards(nextId));
+  }, [persist, tagDraft]);
+
+  const dropTag = useCallback(
+    (tagId: string) => {
+      removeCardTag(savedId, tagId);
+      setTags(listCardTags(savedId));
+      setRelated(relatedCards(savedId));
+    },
+    [savedId],
+  );
 
   const confirmDelete = useCallback(() => {
     Alert.alert('Delete this card?', 'Attempts on this card are removed with it.', [
@@ -184,11 +251,59 @@ export default function CardEditScreen() {
             accessibilityLabel={`${activeField} value`}
             multiline
             onChangeText={setActiveValue}
+            onSelectionChange={(event) => setSelection(event.nativeEvent.selection)}
             placeholder={`Write ${activeField || 'here'}…`}
             placeholderTextColor={palette.secondary}
             style={styles.notesInput}
             value={values[activeField] ?? ''}
           />
+          <Text style={wordCount(values[activeField] ?? '') > MAX_WORDS ? styles.error : styles.meta}>
+            {wordCount(values[activeField] ?? '')} / {MAX_WORDS} words
+          </Text>
+          {formError ? <Text style={styles.error}>{formError}</Text> : null}
+          <Text style={[styles.label, { marginTop: 20 }]}>Tags</Text>
+          <Text style={styles.meta}>Tags link related cards. They are not tested.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+            {tags.map((tag) => (
+              <Pressable key={tag.id} accessibilityRole="button" onPress={() => dropTag(tag.id)} style={styles.chip}>
+                <Text style={styles.chipLabel}>{tag.name} ×</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <TextInput
+              accessibilityLabel="Tag"
+              autoCapitalize="none"
+              onChangeText={setTagDraft}
+              onSubmitEditing={addTag}
+              placeholder="Add a tag"
+              placeholderTextColor={palette.secondary}
+              style={[styles.input, { flex: 1 }]}
+              value={tagDraft}
+            />
+            <Pressable accessibilityRole="button" onPress={addTag} style={styles.typeChip}>
+              <Text style={styles.typeChipText}>Add</Text>
+            </Pressable>
+          </View>
+          {related.length > 0 ? (
+            <View style={{ marginTop: 16, gap: 8 }}>
+              <Text style={styles.label}>Related</Text>
+              {related.map((card) => (
+                <Pressable
+                  key={card.cardId}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push({ pathname: '/deck/[id]/card/[cardId]', params: { id: card.deckId, cardId: card.cardId } })
+                  }
+                >
+                  <Text style={styles.body} numberOfLines={1}>
+                    {card.preview}
+                  </Text>
+                  <Text style={styles.meta}>{card.deckTitle}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {isNew ? null : (
             <Pressable onPress={confirmDelete} style={{ marginTop: 24 }}>
               <Text style={styles.dangerText}>Delete card</Text>
@@ -205,6 +320,10 @@ export default function CardEditScreen() {
               fallback={<Text style={{ color: palette.secondary }}>Aa</Text>}
             />
             <Text style={styles.toolbarLabel}>Text field</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={recallSelection} style={styles.toolbarItem}>
+            <Text style={{ color: palette.tabActive, fontSize: 16 }}>R</Text>
+            <Text style={[styles.toolbarLabel, { color: palette.tabActive }]}>Recall</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={insertNewline} style={styles.toolbarItem}>
             <SymbolView

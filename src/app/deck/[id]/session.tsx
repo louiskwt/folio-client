@@ -26,6 +26,7 @@ import Animated, {
 
 import {
   checkResponse,
+  concealRecalled,
   contentForFace,
   displayLevel,
   hintedChips,
@@ -33,9 +34,14 @@ import {
   nextTileHint,
   scaffoldFor,
   typeHintLabel,
+  wordCount,
+  MAX_REFLECTION_WORDS,
   type Scaffold,
+  type SessionKind,
 } from '@/domain';
+import { recordStudy } from '@/api/discovery';
 import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
+import { saveReflection } from '@/db/memory';
 import { Button } from '@/ui/button';
 import { FlipCard } from '@/ui/flip-card';
 import { headerCtaItems } from '@/ui/header-cta';
@@ -68,18 +74,24 @@ const SWIPE_DISTANCE = 72;
 
 export default function SessionScreen() {
   const styles = useAppStyles();
-  const { id: idParam } = useLocalSearchParams<{ id: string }>();
+  const palette = usePalette();
+  const { id: idParam, kind: kindParam } = useLocalSearchParams<{ id: string; kind?: string }>();
   const id = routeParam(idParam);
+  const kind: SessionKind = kindParam === 'review' ? 'review' : 'practice';
   const [plan, setPlan] = useState<SessionPlan | null>(null);
   const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
+  const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const stats = useRef({ reviewed: 0, mastered: 0 });
 
   useEffect(() => {
-    const next = getSessionPlan(id);
+    const next = getSessionPlan(id, kind);
     setPlan(next);
     setIndex(0);
     setReady(true);
-  }, [id]);
+    stats.current = { reviewed: 0, mastered: 0 };
+  }, [id, kind]);
 
   const advance = useCallback(() => {
     setIndex((current) => current + 1);
@@ -89,9 +101,36 @@ export default function SessionScreen() {
     router.back();
   }, []);
 
+  const onGraded = useCallback((verdict: 'right' | 'wrong', assisted: boolean) => {
+    stats.current.reviewed += 1;
+    if (verdict === 'right' && !assisted) {
+      stats.current.mastered += 1;
+    }
+  }, []);
+
+  const finish = useCallback(() => {
+    const saved = saveReflection(id, note);
+    if (!saved.ok) {
+      setNoteError(saved.error);
+      return;
+    }
+    router.back();
+  }, [id, note]);
+
+  const skipNote = useCallback(() => {
+    router.back();
+  }, []);
+
   const count = plan?.items.length ?? 0;
   const ended = ready && plan != null && count > 0 && index >= count;
-  const title = 'Session';
+  const title = kind === 'review' ? 'Review' : 'Practice';
+
+  useEffect(() => {
+    if (!ended) {
+      return;
+    }
+    void recordStudy(id, stats.current).catch(() => undefined);
+  }, [ended, id]);
   const item = plan && index < count ? plan.items[index] : undefined;
 
   return (
@@ -100,7 +139,7 @@ export default function SessionScreen() {
         options={{
           title,
           headerBackButtonDisplayMode: 'minimal',
-          unstable_headerRightItems: ended ? () => headerCtaItems('Done', goBack) : () => [],
+          unstable_headerRightItems: ended ? () => headerCtaItems('Done', finish) : () => [],
         }}
       />
       {!ready ? (
@@ -114,11 +153,7 @@ export default function SessionScreen() {
       ) : count === 0 ? (
         <View style={styles.screen}>
           <View style={styles.sessionContent}>
-            <Text style={styles.body}>
-              {plan.reviewMisses
-                ? 'No misses on this deck. Review only includes cards whose latest attempt was wrong.'
-                : 'This deck has no cards yet.'}
-            </Text>
+            <Text style={styles.body}>{emptyCopy(plan)}</Text>
             <Button label="Back" onPress={goBack} styles={styles} />
           </View>
         </View>
@@ -129,25 +164,46 @@ export default function SessionScreen() {
             <Text style={styles.sessionEndMeta}>
               {count} {count === 1 ? 'card' : 'cards'} in this run
             </Text>
+            <Text style={styles.label}>Reflection</Text>
+            <TextInput
+              accessibilityLabel="Session reflection"
+              multiline
+              onChangeText={(value) => {
+                setNote(value);
+                setNoteError(null);
+              }}
+              placeholder="What do you want to remember from this?"
+              placeholderTextColor={palette.secondary}
+              style={styles.input}
+              value={note}
+            />
+            <Text style={styles.meta}>
+              {wordCount(note)} / {MAX_REFLECTION_WORDS} words. Optional.
+            </Text>
+            {noteError ? <Text style={styles.error}>{noteError}</Text> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Done"
-              onPress={goBack}
+              onPress={finish}
               style={({ pressed }) => [styles.sessionDone, pressed ? styles.sessionDonePressed : undefined]}
             >
               <Text style={styles.sessionDoneText}>Done</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={skipNote}>
+              <Text style={styles.meta}>Skip</Text>
             </Pressable>
           </View>
         </View>
       ) : item ? (
         <CardShowing
-          key={item.id}
+          key={item.targetId}
           deckId={id}
           item={item}
           plan={plan}
           progress={{ current: index + 1, total: count }}
           styles={styles}
           onAdvance={advance}
+          onGraded={onGraded}
         />
       ) : (
         <View style={styles.screen} />
@@ -181,6 +237,49 @@ function SessionProgress({
   );
 }
 
+function sessionFace(
+  values: Record<string, string>,
+  fields: readonly string[],
+  recipe: SessionPlan['recipe'],
+  face: 'front' | 'back',
+) {
+  const content = contentForFace(values, fields, recipe, face);
+  const fieldName = face === 'front' ? recipe.promptField : recipe.answerField;
+  return {
+    primary: content.primary === fieldName ? '' : content.primary,
+    secondary: content.secondary,
+  };
+}
+
+function promptLine(prompt: string, answer: string, span: string | null): string {
+  if (span) {
+    return prompt;
+  }
+  const trimmed = answer.trim();
+  if (trimmed.length < 2) {
+    return prompt;
+  }
+  if (prompt.trim().toLowerCase() === trimmed.toLowerCase()) {
+    return '';
+  }
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = trimmed.includes(' ') ? new RegExp(escaped, 'gi') : new RegExp(`\\b${escaped}\\b`, 'gi');
+  return prompt.replace(pattern, '___');
+}
+
+function emptyCopy(plan: SessionPlan): string {
+  if (plan.cardCount === 0) {
+    return 'This deck has no cards yet.';
+  }
+  if (plan.kind === 'review') {
+    return 'Nothing is due for review. Mastered cards stay hidden until their next date.';
+  }
+  if (plan.reviewWaiting > 0) {
+    return 'Nothing new to practice. Review is ready when you are.';
+  }
+  return 'You’re caught up. Mastered cards stay hidden until they are due.';
+}
+
 function CardShowing({
   deckId,
   item,
@@ -188,6 +287,7 @@ function CardShowing({
   progress,
   styles,
   onAdvance,
+  onGraded,
 }: {
   deckId: string;
   item: SessionItem;
@@ -195,34 +295,41 @@ function CardShowing({
   progress: { current: number; total: number };
   styles: AppStyles;
   onAdvance: () => void;
+  onGraded: (verdict: 'right' | 'wrong', assisted: boolean) => void;
 }) {
   const palette = usePalette();
-  const answer = item.values[plan.recipe.answerField] ?? '';
-  const prompt = (item.values[plan.recipe.promptField] ?? '').trim();
+  const answer = item.answerText;
+  const prompt = item.span ? '' : item.promptText;
   const promptPool = useMemo(
-    () => plan.items.map((row) => (row.values[plan.recipe.promptField] ?? '').trim()),
-    [plan.items, plan.recipe.promptField],
+    () => plan.items.map((row) => row.promptText),
+    [plan.items],
   );
   const scaffold = useMemo(
     () =>
-      scaffoldFor({
-        rung: item.rung,
-        answer,
-        pool: plan.answerPool,
-        cardId: item.id,
-        mode: plan.recipe.mode,
-        prompt,
-        promptPool,
-      }),
-    [answer, item.id, item.rung, plan.answerPool, plan.recipe.mode, prompt, promptPool],
+      item.form === 'boolean'
+        ? { kind: 'boolean' as const, statement: item.statement, answer: item.booleanExpected ? 'true' : 'false' }
+        : scaffoldFor({
+            rung: item.rung,
+            answer,
+            pool: plan.answerPool,
+            cardId: item.targetId,
+            mode: plan.recipe.mode,
+            prompt,
+            promptPool,
+          }),
+    [answer, item.booleanExpected, item.form, item.statement, item.targetId, item.rung, plan.answerPool, plan.recipe.mode, prompt, promptPool],
+  );
+  const shownValues = useMemo(
+    () => concealRecalled(item.values, item.answerField, item.span),
+    [item.answerField, item.span, item.values],
   );
   const front = useMemo(
-    () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
-    [item.values, plan.fields, plan.recipe],
+    () => sessionFace(shownValues, plan.fields, plan.recipe, 'front'),
+    [plan.fields, plan.recipe, shownValues],
   );
   const back = useMemo(
-    () => contentForFace(item.values, plan.fields, plan.recipe, 'back'),
-    [item.values, plan.fields, plan.recipe],
+    () => sessionFace(shownValues, plan.fields, plan.recipe, 'back'),
+    [plan.fields, plan.recipe, shownValues],
   );
   const reducedMotion = useReducedMotion();
   const screenWidth = Dimensions.get('window').width;
@@ -262,7 +369,7 @@ function CardShowing({
       runEnter(slideX, cardOpacity, reducedMotion);
     });
     return () => cancelAnimationFrame(frame);
-  }, [cardOpacity, item.id, reducedMotion, slideX]);
+  }, [cardOpacity, item.targetId, reducedMotion, slideX]);
 
   const scrollVerdictIntoView = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -282,7 +389,7 @@ function CardShowing({
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .enabled(!exiting)
+        .enabled(plan.kind === 'practice' && !exiting)
         .activeOffsetX([-24, 24])
         .failOffsetY([-18, 18])
         .onUpdate((event) => {
@@ -295,7 +402,7 @@ function CardShowing({
             slideX.value = withSpring(0, springSnap);
           }
         }),
-    [advanceAnimated, exiting, slideX],
+    [advanceAnimated, exiting, plan.kind, slideX],
   );
 
   const cardMotionStyle = useAnimatedStyle(() => ({
@@ -323,6 +430,10 @@ function CardShowing({
     }
     setHintUsed(true);
     setAssisted(true);
+    if (scaffold.kind === 'boolean') {
+      setFeedback({ kind: 'note', text: 'No hint on true or false.' });
+      return;
+    }
     if (scaffold.kind === 'chips') {
       const next = hintedChips(options, scaffold.answer);
       setOptions(next);
@@ -356,7 +467,7 @@ function CardShowing({
     const response = responseFor(scaffold, selected, placed, draft, clozeFill);
     if (!response) {
       const noteText =
-        scaffold.kind === 'chips'
+        scaffold.kind === 'boolean' || scaffold.kind === 'chips'
           ? 'Pick a response first.'
           : scaffold.kind === 'tiles' || scaffold.kind === 'cloze-tiles'
             ? 'Fill the blank first.'
@@ -378,12 +489,16 @@ function CardShowing({
       return;
     }
     const written = scored ? rungNow : nextRung(rungNow, result.verdict, assisted, answer);
+    if (!scored) {
+      onGraded(result.verdict, assisted);
+    }
     recordAttempt({
       deckId,
       cardId: item.id,
+      targetId: item.targetId,
       mode: plan.recipe.mode,
-      promptField: plan.recipe.promptField,
-      answerField: plan.recipe.answerField,
+      promptField: item.promptField,
+      answerField: item.answerField,
       response,
       verdict: result.verdict,
       assisted,
@@ -396,7 +511,12 @@ function CardShowing({
     }
     setFeedback({
       kind: result.verdict,
-      text: result.verdict === 'right' ? '' : `The response is "${scaffold.answer.trim()}".`,
+      text:
+        result.verdict === 'right'
+          ? ''
+          : scaffold.kind === 'boolean'
+            ? `This statement is ${scaffold.answer}.`
+            : `The response is "${scaffold.answer.trim()}".`,
     });
     scrollVerdictIntoView();
   }, [
@@ -406,7 +526,11 @@ function CardShowing({
     deckId,
     draft,
     item.id,
+    item.answerField,
+    item.promptField,
+    item.targetId,
     noteShakeX,
+    onGraded,
     placed,
     plan.recipe,
     reducedMotion,
@@ -507,14 +631,58 @@ function CardShowing({
     [clearScore, placed, scaffold],
   );
 
+  const onMiss = useCallback(() => {
+    if (scored || plan.kind !== 'review') {
+      return;
+    }
+    const written = nextRung(rungNow, 'wrong', false, answer);
+    onGraded('wrong', false);
+    recordAttempt({
+      deckId,
+      cardId: item.id,
+      targetId: item.targetId,
+      mode: plan.recipe.mode,
+      promptField: item.promptField,
+      answerField: item.answerField,
+      response: '',
+      verdict: 'wrong',
+      assisted: false,
+      rung: written,
+    });
+    setRungNow(written);
+    setScored(true);
+    setFeedback({
+      kind: 'wrong',
+      text: scaffold.kind === 'boolean' ? `This statement is ${scaffold.answer}.` : `The response is "${answer.trim()}".`,
+    });
+    scrollVerdictIntoView();
+  }, [
+    answer,
+    deckId,
+    item.answerField,
+    item.id,
+    item.promptField,
+    item.targetId,
+    onGraded,
+    plan.kind,
+    plan.recipe.mode,
+    rungNow,
+    scaffold,
+    scored,
+    scrollVerdictIntoView,
+  ]);
+
   const levelName =
-    scaffold.kind === 'chips'
-      ? 'chips'
-      : scaffold.kind === 'tiles' || scaffold.kind === 'cloze-tiles'
-        ? 'tiles'
-        : 'type';
+    scaffold.kind === 'boolean'
+      ? 'true / false'
+      : scaffold.kind === 'chips'
+        ? 'chips'
+        : scaffold.kind === 'tiles' || scaffold.kind === 'cloze-tiles'
+          ? 'tiles'
+          : 'type';
   const levelLabel = displayLevel(item.rung);
   const usesCloze = scaffold.kind === 'cloze-tiles' || scaffold.kind === 'cloze-type';
+  const cue = promptLine(item.promptText, item.answerText, item.span) || front.primary;
   const typePhrase =
     (scaffold.kind === 'type' || scaffold.kind === 'cloze-type') && scaffold.phrase;
   const scoredRight = scored && feedback.kind === 'right';
@@ -570,7 +738,9 @@ function CardShowing({
                 <Text style={styles.rungLabel}>
                   Level {levelLabel} · {levelName}
                 </Text>
-                {!usesCloze ? <Text style={styles.sessionPrompt}>{front.primary}</Text> : null}
+                {!usesCloze && scaffold.kind !== 'boolean' && cue ? (
+                  <Text style={styles.sessionPrompt}>{cue}</Text>
+                ) : null}
               </View>
             }
             flipBackHeader={
@@ -587,9 +757,29 @@ function CardShowing({
             }
             front={
               <>
+                {scaffold.kind === 'boolean' ? (
+                  <>
+                    <Text style={styles.sessionPrompt}>{scaffold.statement}</Text>
+                    <Text style={styles.chipPrompt}>True or false?</Text>
+                    <View style={styles.chipWrap}>
+                      {(['true', 'false'] as const).map((option) => (
+                        <Chip
+                          key={option}
+                          label={option === 'true' ? 'True' : 'False'}
+                          selected={selected === option}
+                          styles={styles}
+                          onPress={() => {
+                            setSelected(option);
+                            clearScore();
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </>
+                ) : null}
                 {scaffold.kind === 'chips' ? (
                   <>
-                    <Text style={styles.chipPrompt}>Pick the {plan.recipe.answerField}.</Text>
+                    <Text style={styles.chipPrompt}>Pick the {item.answerField}.</Text>
                     <View style={styles.chipWrap}>
                       {options.map((option) => (
                         <Chip
@@ -614,7 +804,7 @@ function CardShowing({
                     <SessionExampleCloze
                       before={scaffold.before}
                       after={scaffold.after}
-                      caption={scaffold.caption}
+                      caption=""
                       styles={styles}
                       paletteSecondary={palette.secondary}
                       cardPan={pan}
@@ -675,7 +865,7 @@ function CardShowing({
             }
             back={
               <>
-                <Text style={styles.sessionPrompt}>{back.primary}</Text>
+                {back.primary ? <Text style={styles.sessionPrompt}>{back.primary}</Text> : null}
                 {back.secondary ? <Text style={[styles.sessionSecondary, { marginTop: 16 }]}>{back.secondary}</Text> : null}
               </>
             }
@@ -683,24 +873,38 @@ function CardShowing({
         </Animated.View>
       </GestureDetector>
       <View style={styles.sessionFabRow}>
-        <Fab
-          label="Skip"
-          symbol="xmark"
-          fallback="×"
-          tint={palette.text}
-          circleStyle={styles.sessionFabCircle}
-          styles={styles}
-          onPress={advanceAnimated}
-        />
-        <Fab
-          label="Hint"
-          symbol="lightbulb"
-          fallback="💡"
-          tint={palette.text}
-          circleStyle={[styles.sessionFabCircle, hintUsed ? styles.sessionFabCirclePressed : undefined]}
-          styles={styles}
-          onPress={onHint}
-        />
+        {plan.kind === 'practice' ? (
+          <Fab
+            label="Skip"
+            symbol="xmark"
+            fallback="×"
+            tint={palette.text}
+            circleStyle={styles.sessionFabCircle}
+            styles={styles}
+            onPress={advanceAnimated}
+          />
+        ) : scored ? null : (
+          <Fab
+            label="Miss"
+            symbol="arrow.uturn.backward"
+            fallback="↺"
+            tint={palette.text}
+            circleStyle={styles.sessionFabCircle}
+            styles={styles}
+            onPress={onMiss}
+          />
+        )}
+        {plan.kind === 'practice' ? (
+          <Fab
+            label="Hint"
+            symbol="lightbulb"
+            fallback="💡"
+            tint={palette.text}
+            circleStyle={[styles.sessionFabCircle, hintUsed ? styles.sessionFabCirclePressed : undefined]}
+            styles={styles}
+            onPress={onHint}
+          />
+        ) : null}
         <Fab
           label={scoredRight || scoredWrong ? 'Next' : 'Check'}
           symbol={scoredRight || scoredWrong ? 'arrow.right' : 'checkmark'}
@@ -764,7 +968,7 @@ function Fab({
   onPress,
 }: {
   label: string;
-  symbol: 'xmark' | 'lightbulb' | 'checkmark' | 'arrow.right';
+  symbol: 'xmark' | 'lightbulb' | 'checkmark' | 'arrow.right' | 'arrow.uturn.backward';
   fallback: string;
   tint: string;
   circleStyle: StyleProp<ViewStyle>;
@@ -809,7 +1013,7 @@ function responseFor(
   draft: string,
   clozeFill: string | null,
 ): string | null {
-  if (scaffold.kind === 'chips') {
+  if (scaffold.kind === 'boolean' || scaffold.kind === 'chips') {
     return selected && selected.trim() ? selected : null;
   }
   if (scaffold.kind === 'tiles') {

@@ -20,7 +20,9 @@ const STOP = new Set([
   'as',
   'into',
   'over',
-  'something'
+  'something',
+  'that',
+  'this',
 ]);
 
 export type SummaryCloze = {

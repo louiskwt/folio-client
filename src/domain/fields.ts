@@ -9,6 +9,45 @@ import type { Recipe } from './types';
 
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9 ]*$/;
 
+/** A card stays one idea: a few fields, each short enough to recall. */
+export const MAX_FIELDS = 6;
+export const MAX_WORDS = 40;
+export const MAX_REFLECTION_WORDS = 400;
+
+export function wordCount(value: string): number {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return 0;
+  }
+  return trimmed.split(/\s+/).length;
+}
+
+export function fieldValueError(value: string): string | null {
+  const count = wordCount(value);
+  if (count > MAX_WORDS) {
+    return `Keep this field to ${MAX_WORDS} words (${count} now).`;
+  }
+  return null;
+}
+
+export function cardValuesError(values: Record<string, string>): string | null {
+  for (const [field, value] of Object.entries(values)) {
+    const error = fieldValueError(value);
+    if (error) {
+      return `${field}: ${error}`;
+    }
+  }
+  return null;
+}
+
+export function reflectionError(value: string): string | null {
+  const count = wordCount(value);
+  if (count > MAX_REFLECTION_WORDS) {
+    return `Keep a reflection to ${MAX_REFLECTION_WORDS} words (${count} now).`;
+  }
+  return null;
+}
+
 export function validateFieldName(raw: string, fields: readonly string[]): string | null {
   const name = raw.trim();
   if (!name) {
@@ -31,6 +70,9 @@ export function addField(
   fields: readonly string[],
   raw: string,
 ): { ok: true; fields: string[]; name: string } | { ok: false; error: string } {
+  if (fields.length >= MAX_FIELDS) {
+    return { ok: false, error: `A deck keeps up to ${MAX_FIELDS} fields.` };
+  }
   const error = validateFieldName(raw, fields);
   if (error) {
     return { ok: false, error };
@@ -197,4 +239,21 @@ export function cardPreview(values: Record<string, string>, fields: readonly str
     }
   }
   return 'Empty card';
+}
+
+function tidy(value: string | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** The other recipe side, so a tap can turn the card the list is already showing. */
+export function cardFlip(
+  values: Record<string, string>,
+  fields: readonly string[],
+  recipe: Pick<Recipe, 'promptField' | 'answerField'>,
+): { face: string; back: string } {
+  const face = cardPreview(values, fields);
+  const prompt = tidy(values[recipe.promptField]);
+  const answer = tidy(values[recipe.answerField]);
+  const back = face === answer ? prompt : face === prompt ? answer : answer || prompt;
+  return { face, back: back && back !== face ? back : '—' };
 }

@@ -2,10 +2,12 @@
 // Chip labels match the build guide; only HKDSE opens the live seed remix flow.
 
 import { router } from 'expo-router';
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { discoveryConfigured, fetchPublicDeck, searchPublicDecks, type PublicDeckHit } from '@/api/discovery';
+import { copyImportedDeck } from '@/db/decks';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
 type DiscoveryChip = {
@@ -52,10 +54,56 @@ export default function SearchScreen() {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [tag, setTag] = useState<string | undefined>(undefined);
+  const [hits, setHits] = useState<PublicDeckHit[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const configured = discoveryConfigured();
+
+  useEffect(() => {
+    if (!configured) {
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      searchPublicDecks(query, tag)
+        .then((next) => {
+          if (!cancelled) {
+            setHits(next);
+            setStatus(next.length === 0 ? 'No public decks match.' : null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setHits([]);
+            setStatus('Couldn’t reach discovery.');
+          }
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [configured, query, tag]);
 
   const onChip = useCallback((chip: DiscoveryChip) => {
-    if (!chip.opensSeeds) return;
-    router.push('/seeds');
+    if (chip.opensSeeds) {
+      router.push('/seeds');
+      return;
+    }
+    if (!discoveryConfigured()) {
+      return;
+    }
+    setTag((current) => (current === chip.label ? undefined : chip.label));
+  }, []);
+
+  const openHit = useCallback(async (hit: PublicDeckHit) => {
+    try {
+      const deck = await fetchPublicDeck(hit.id);
+      const id = copyImportedDeck(deck);
+      router.push({ pathname: '/deck/[id]', params: { id } });
+    } catch {
+      setStatus('Couldn’t copy that deck onto this phone.');
+    }
   }, []);
 
   return (
@@ -87,11 +135,28 @@ export default function SearchScreen() {
             <Chip key={chip.id} chip={chip} styles={styles} onPress={onChip} />
           ))}
         </ScrollView>
-        <Text style={styles.discoverySoon}>Discover public decks soon</Text>
-        <View style={styles.discoveryGhostRow}>
-          <View style={styles.discoveryGhostTile} />
-          <View style={styles.discoveryGhostTile} />
-        </View>
+        {configured ? (
+          <View style={{ gap: 12 }}>
+            {tag ? <Text style={styles.meta}>Tag · {tag}</Text> : null}
+            {status ? <Text style={styles.discoverySoon}>{status}</Text> : null}
+            {hits.map((hit) => (
+              <Pressable key={hit.id} accessibilityRole="button" onPress={() => void openHit(hit)} style={styles.row}>
+                <Text style={styles.rowTitle}>{hit.title}</Text>
+                <Text style={styles.meta}>
+                  {hit.cardCount} cards{hit.tags.length > 0 ? ` · ${hit.tags.join(', ')}` : ''}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <>
+            <Text style={styles.discoverySoon}>Discover public decks soon</Text>
+            <View style={styles.discoveryGhostRow}>
+              <View style={styles.discoveryGhostTile} />
+              <View style={styles.discoveryGhostTile} />
+            </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );
