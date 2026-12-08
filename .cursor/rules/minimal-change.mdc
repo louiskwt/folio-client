@@ -1,0 +1,21 @@
+---
+description: Prefer the smallest change that solves the problem
+alwaysApply: true
+---
+
+# Minimal change
+
+When a smaller change solves the problem, make the smaller change. Fewer lines win when fewer lines are enough.
+
+- Fix the behavior at the call site that owns it. Leave surrounding code alone.
+- Skip a new abstraction, helper, or type unless the same change would otherwise be copied in more than one place.
+- Match the style already in the file. A drive-by rename, reformat, or refactor is a separate change.
+- When the small change cannot solve it, say why before writing the larger one.
+
+```text
+Task: Skip should advance the session card and leave the score unchanged.
+
+Too much: A new scoring policy, a shared session reducer, and a rewrite of Check and Hint.
+
+Enough: In the skip handler, advance the carousel and do not call the scoring path. Change Check only if skip currently shares that call.
+```

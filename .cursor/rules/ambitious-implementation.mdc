@@ -1,0 +1,21 @@
+---
+description: Implement the ambitious, thorough solution and skip the ordinary default
+alwaysApply: true
+---
+
+# Ambitious implementation
+
+When implementing a change, finish the version that belongs to this product. A common pattern is a starting point. Ship the specific one.
+
+- Name the outcome that would feel like Folio, then build that. A generic empty state, a stock list, or a plain alert is a placeholder.
+- Cover the paths the change actually touches: the main action, the empty and error states, and light and dark. Leave unrelated screens alone.
+- Keep the diff small. Ambition is the quality of the result. The smallest change that reaches that result is the one to ship.
+- When the ordinary version fails the product, say what it fails to do, then write the ambitious one.
+
+```text
+Task: Home with no decks.
+
+Ordinary: A centered "No decks yet" label and a text button.
+
+Ambitious: An empty private library that already speaks the masonry tile language, with one create action and a live sense of the grid that will fill in. Check zero decks, one deck, and dark mode. Do not add an empty-state framework.
+```

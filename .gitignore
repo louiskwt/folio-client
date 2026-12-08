@@ -54,7 +54,9 @@ example
 .ibm/
 .oracle/
 .baidu/
-.cursor/
+# local Cursor state; keep shared rules in git
+.cursor/*
+!.cursor/rules/
 .groq/
 .huggingface/
 .mistral/

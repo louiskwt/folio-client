@@ -1,0 +1,20 @@
+---
+description: When planning, offer a second opinion or push back with a clear tradeoff
+alwaysApply: true
+---
+
+# Planning: second opinion and tradeoffs
+
+When the work is a plan — approach, sequencing, architecture, or a product choice — give an independent read. Restating the direction on the table is not a plan review.
+
+- Open with your recommendation.
+- When you disagree, say so in one or two sentences. Name the tradeoff: what the proposal gains, and what it costs.
+- Offer one concrete alternative, and the condition under which the original plan is still the right call.
+- Agree, briefly, when the plan is sound. A disagreement needs a real cost.
+- Aim the pushback at the plan. Keep it short enough to decide in the same turn.
+
+```text
+Proposal: Add a public discovery feed on Home before the private library grid is finished.
+
+Second opinion: A feed makes the public promise visible now, and it competes with Home, which is still the private library. Finish the masonry grid and blank-deck setup first; add discovery on Search once a deck can actually be public. Keep the feed in this pass only if the goal is an empty shell (seed chips, no public results) and we will not invent a sync model to fill it.
+```
