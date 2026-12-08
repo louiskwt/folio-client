@@ -293,6 +293,25 @@ export function addSpanTarget(
   return { ok: true };
 }
 
+/** Spans marked for recall on one field. Empty spans are the whole-field target and are not painted. */
+export function listFieldSpans(cardId: string, field: string): string[] {
+  if (!cardId || cardId === 'new' || !field) return [];
+  const rows = getDatabase().getAllSync<{ span: string }>(
+    `SELECT span FROM recall_targets
+     WHERE card_id = ? AND answer_field = ? AND suspended = 0 AND span != ''`,
+    cardId,
+    field,
+  );
+  const seen = new Set<string>();
+  const spans: string[] = [];
+  for (const row of rows) {
+    if (!row.span || seen.has(row.span)) continue;
+    seen.add(row.span);
+    spans.push(row.span);
+  }
+  return spans;
+}
+
 export function listCardTags(cardId: string): CardTagRow[] {
   return getDatabase()
     .getAllSync<{ id: string; name: string }>(
