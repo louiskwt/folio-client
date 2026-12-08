@@ -75,7 +75,8 @@ export type CardTag = {
   name: string;
 };
 
-export type CoverTone = 'light' | 'dark';
+/** Title color for a cover: a #rrggbb chosen from the picture, or a legacy light/dark mark. */
+export type CoverTone = 'light' | 'dark' | `#${string}`;
 
 export type Deck = {
   id: string;

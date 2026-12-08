@@ -6,6 +6,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { syncCoverTones } from '@/db/cover';
 import { listDecks, type DeckSummary } from '@/db/decks';
 import { getProfile, type Profile } from '@/db/profile';
 import { Button } from '@/ui/button';
@@ -55,12 +56,22 @@ export default function HomeScreen() {
   const [profile, setProfile] = useState<Profile>(() => getProfile());
   const [listWidth, setListWidth] = useState(0);
 
-  const refresh = useCallback(() => {
-    setDecks(listDecks());
-    setProfile(getProfile());
-  }, []);
-
-  useFocusEffect(refresh);
+  useFocusEffect(
+    useCallback(() => {
+      const next = listDecks();
+      setDecks(next);
+      setProfile(getProfile());
+      let cancelled = false;
+      void syncCoverTones(next).then((changed) => {
+        if (!cancelled && changed) {
+          setDecks(listDecks());
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const openDeck = useCallback((deckId: string) => {
     router.push({ pathname: '/deck/[id]', params: { id: deckId } });

@@ -1,10 +1,9 @@
 // Deck hub: title, fields, recipe, review-misses, practice/export/add card. Light restyle only — same behaviors.
 
 import { Image } from 'expo-image';
-import { FlashList } from '@shopify/flash-list';
 import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
 import { deckStats, discoveryConfigured, type DeckStats } from '@/api/discovery';
 import { recipeIsPracticable } from '@/domain';
@@ -21,40 +20,10 @@ import {
   type DeckDetail,
 } from '@/db/decks';
 import { Button } from '@/ui/button';
+import { CardStack } from '@/ui/card-stack';
 import { DeckFieldsPanel } from '@/ui/deck-fields-panel';
 import { routeParam } from '@/ui/route-param';
-import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
-
-type CardItem = { id: string; preview: string };
-
-function keyExtractor(item: CardItem) {
-  return item.id;
-}
-
-const CardLine = memo(function CardLine({
-  item,
-  styles,
-  onPress,
-}: {
-  item: CardItem;
-  styles: AppStyles;
-  onPress: (id: string) => void;
-}) {
-  const handlePress = useCallback(() => {
-    onPress(item.id);
-  }, [item.id, onPress]);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={handlePress}
-      style={({ pressed }) => (pressed ? styles.rowPressed : styles.row)}
-    >
-      <Text style={styles.rowTitle} numberOfLines={2}>
-        {item.preview}
-      </Text>
-    </Pressable>
-  );
-});
+import { useAppStyles, usePalette } from '@/ui/theme';
 
 export default function DeckScreen() {
   const styles = useAppStyles();
@@ -211,11 +180,6 @@ export default function DeckScreen() {
     ]);
   }, [id]);
 
-  const renderItem = useCallback(
-    ({ item }: { item: CardItem }) => <CardLine item={item} styles={styles} onPress={openCard} />,
-    [openCard, styles],
-  );
-
   const header = useMemo(() => {
     if (!detail) {
       return null;
@@ -276,7 +240,9 @@ export default function DeckScreen() {
           <Switch
             value={detail.bothSides}
             onValueChange={toggleSides}
-            trackColor={{ false: palette.border, true: palette.accent }}
+            trackColor={{ false: palette.switchOff, true: palette.switchOn }}
+            thumbColor={detail.bothSides ? palette.switchThumbOn : '#f4f4f5'}
+            ios_backgroundColor={palette.switchOff}
           />
         </View>
         <View style={styles.buttonRow}>
@@ -287,12 +253,14 @@ export default function DeckScreen() {
           <Button label="Add card" onPress={addCard} styles={styles} />
         </View>
         <Text style={styles.label}>Cards</Text>
+        <CardStack deckId={detail.id} cards={detail.cards} onOpen={openCard} />
       </View>
     );
   }, [
     addCard,
     addField,
     detail,
+    openCard,
     fieldError,
     fieldName,
     onRename,
@@ -304,9 +272,10 @@ export default function DeckScreen() {
     openReview,
     openSchedule,
     openSession,
-    palette.accent,
-    palette.border,
     palette.secondary,
+    palette.switchOff,
+    palette.switchOn,
+    palette.switchThumbOn,
     saveTitle,
     styles,
     stats,
@@ -340,17 +309,14 @@ export default function DeckScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: detail.title || 'Deck' }} />
-      <FlashList
+      <ScrollView
         style={styles.screen}
-        data={detail.cards}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={header}
-        ListFooterComponent={footer}
-        ListEmptyComponent={<Text style={styles.empty}>No cards yet.</Text>}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
-      />
+      >
+        {header}
+        {footer}
+      </ScrollView>
     </View>
   );
 }

@@ -7,7 +7,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   addField,
   booleanChallenge,
-  cardPreview,
+  cardFlip,
   cardValuesError,
   asRung,
   DEFAULT_FIELDS,
@@ -70,7 +70,7 @@ export type DeckDetail = {
   bothSides: boolean;
   coverTone: CoverTone | null;
   reviewMisses: boolean;
-  cards: { id: string; preview: string }[];
+  cards: { id: string; preview: string; back: string }[];
 };
 
 export type CreateDeckInput = {
@@ -198,7 +198,13 @@ function touch(db: SQLiteDatabase, deckId: string) {
 }
 
 function asCoverTone(value: string | null): CoverTone | null {
-  return value === 'light' || value === 'dark' ? value : null;
+  if (value === 'light' || value === 'dark') {
+    return value;
+  }
+  if (value && /^#[0-9a-fA-F]{6}$/.test(value)) {
+    return value.toLowerCase() as CoverTone;
+  }
+  return null;
 }
 
 function readTested(db: SQLiteDatabase, deckId: string): Record<string, boolean> {
@@ -355,11 +361,11 @@ export function getDeckDetail(id: string): DeckDetail | null {
     return null;
   }
   const fields = getFields(db, id);
-  const cards = readCardRecords(db, id).map((card) => ({
-    id: card.id,
-    preview: cardPreview(parseValues(card.card_values), fields),
-  }));
   const recipe = recipeFrom(record);
+  const cards = readCardRecords(db, id).map((card) => {
+    const flip = cardFlip(parseValues(card.card_values), fields, recipe);
+    return { id: card.id, preview: flip.face, back: flip.back };
+  });
   return {
     id: record.id,
     title: record.title,
@@ -525,8 +531,12 @@ export function setBothSides(deckId: string, enabled: boolean) {
   });
 }
 
-export function setCoverTone(deckId: string, tone: CoverTone | null) {
-  getDatabase().runSync('UPDATE decks SET cover_tone = ?, updated_at = ? WHERE id = ?', tone, Date.now(), deckId);
+export function setCoverTone(deckId: string, tone: CoverTone | null, touchUpdated = true) {
+  if (touchUpdated) {
+    getDatabase().runSync('UPDATE decks SET cover_tone = ?, updated_at = ? WHERE id = ?', tone, Date.now(), deckId);
+    return;
+  }
+  getDatabase().runSync('UPDATE decks SET cover_tone = ? WHERE id = ?', tone, deckId);
 }
 
 export function setFieldTested(deckId: string, name: string, tested: boolean) {

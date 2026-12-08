@@ -26,6 +26,7 @@ import Animated, {
 
 import {
   checkResponse,
+  concealRecalled,
   contentForFace,
   displayLevel,
   hintedChips,
@@ -236,6 +237,36 @@ function SessionProgress({
   );
 }
 
+function sessionFace(
+  values: Record<string, string>,
+  fields: readonly string[],
+  recipe: SessionPlan['recipe'],
+  face: 'front' | 'back',
+) {
+  const content = contentForFace(values, fields, recipe, face);
+  const fieldName = face === 'front' ? recipe.promptField : recipe.answerField;
+  return {
+    primary: content.primary === fieldName ? '' : content.primary,
+    secondary: content.secondary,
+  };
+}
+
+function promptLine(prompt: string, answer: string, span: string | null): string {
+  if (span) {
+    return prompt;
+  }
+  const trimmed = answer.trim();
+  if (trimmed.length < 2) {
+    return prompt;
+  }
+  if (prompt.trim().toLowerCase() === trimmed.toLowerCase()) {
+    return '';
+  }
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = trimmed.includes(' ') ? new RegExp(escaped, 'gi') : new RegExp(`\\b${escaped}\\b`, 'gi');
+  return prompt.replace(pattern, '___');
+}
+
 function emptyCopy(plan: SessionPlan): string {
   if (plan.cardCount === 0) {
     return 'This deck has no cards yet.';
@@ -288,13 +319,17 @@ function CardShowing({
           }),
     [answer, item.booleanExpected, item.form, item.statement, item.targetId, item.rung, plan.answerPool, plan.recipe.mode, prompt, promptPool],
   );
+  const shownValues = useMemo(
+    () => concealRecalled(item.values, item.answerField, item.span),
+    [item.answerField, item.span, item.values],
+  );
   const front = useMemo(
-    () => contentForFace(item.values, plan.fields, plan.recipe, 'front'),
-    [item.values, plan.fields, plan.recipe],
+    () => sessionFace(shownValues, plan.fields, plan.recipe, 'front'),
+    [plan.fields, plan.recipe, shownValues],
   );
   const back = useMemo(
-    () => contentForFace(item.values, plan.fields, plan.recipe, 'back'),
-    [item.values, plan.fields, plan.recipe],
+    () => sessionFace(shownValues, plan.fields, plan.recipe, 'back'),
+    [plan.fields, plan.recipe, shownValues],
   );
   const reducedMotion = useReducedMotion();
   const screenWidth = Dimensions.get('window').width;
@@ -647,6 +682,7 @@ function CardShowing({
           : 'type';
   const levelLabel = displayLevel(item.rung);
   const usesCloze = scaffold.kind === 'cloze-tiles' || scaffold.kind === 'cloze-type';
+  const cue = promptLine(item.promptText, item.answerText, item.span) || front.primary;
   const typePhrase =
     (scaffold.kind === 'type' || scaffold.kind === 'cloze-type') && scaffold.phrase;
   const scoredRight = scored && feedback.kind === 'right';
@@ -702,8 +738,8 @@ function CardShowing({
                 <Text style={styles.rungLabel}>
                   Level {levelLabel} · {levelName}
                 </Text>
-                {!usesCloze && scaffold.kind !== 'boolean' ? (
-                  <Text style={styles.sessionPrompt}>{item.promptText || front.primary}</Text>
+                {!usesCloze && scaffold.kind !== 'boolean' && cue ? (
+                  <Text style={styles.sessionPrompt}>{cue}</Text>
                 ) : null}
               </View>
             }
@@ -768,7 +804,7 @@ function CardShowing({
                     <SessionExampleCloze
                       before={scaffold.before}
                       after={scaffold.after}
-                      caption={scaffold.caption}
+                      caption=""
                       styles={styles}
                       paletteSecondary={palette.secondary}
                       cardPan={pan}
@@ -829,7 +865,7 @@ function CardShowing({
             }
             back={
               <>
-                <Text style={styles.sessionPrompt}>{back.primary}</Text>
+                {back.primary ? <Text style={styles.sessionPrompt}>{back.primary}</Text> : null}
                 {back.secondary ? <Text style={[styles.sessionSecondary, { marginTop: 16 }]}>{back.secondary}</Text> : null}
               </>
             }

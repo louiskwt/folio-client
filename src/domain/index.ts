@@ -2,9 +2,10 @@
 
 export { indexCards } from './deck';
 export { clozeFromExample, findClozeExample } from './cloze';
-export { contentForFace, faceForField, fieldForFace } from './faces';
+export { concealRecalled, contentForFace, faceForField, fieldForFace } from './faces';
 export {
   addField,
+  cardFlip,
   cardPreview,
   cardValuesError,
   fieldValueError,
@@ -53,7 +54,7 @@ export {
   stateLabel,
 } from './schedule';
 export { activityGrid, ACTIVITY_DAYS, masteryCounts } from './activity';
-export { toneFromRgba } from './tone';
+export { COVER_INK, COVER_PAPER, coverTitleColor, titleColorFromRgba } from './tone';
 export { DEFAULT_FIELDS, DEFAULT_RECIPE } from './types';
 export type { Scaffold } from './ladder';
 export type { CardFace, FaceContent } from './faces';

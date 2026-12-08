@@ -240,3 +240,20 @@ export function cardPreview(values: Record<string, string>, fields: readonly str
   }
   return 'Empty card';
 }
+
+function tidy(value: string | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** The other recipe side, so a tap can turn the card the list is already showing. */
+export function cardFlip(
+  values: Record<string, string>,
+  fields: readonly string[],
+  recipe: Pick<Recipe, 'promptField' | 'answerField'>,
+): { face: string; back: string } {
+  const face = cardPreview(values, fields);
+  const prompt = tidy(values[recipe.promptField]);
+  const answer = tidy(values[recipe.answerField]);
+  const back = face === answer ? prompt : face === prompt ? answer : answer || prompt;
+  return { face, back: back && back !== face ? back : '—' };
+}

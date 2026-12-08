@@ -14,7 +14,7 @@ import {
   selectDueTargets,
   type DueTarget,
 } from './schedule';
-import { toneFromRgba } from './tone';
+import { COVER_INK, COVER_PAPER, titleColorFromRgba } from './tone';
 
 const start = Date.UTC(2026, 0, 1);
 
@@ -122,10 +122,49 @@ describe('activity and tone', () => {
     });
   });
 
-  it('calls a bright bottom band light and a dark one dark', () => {
+  it('uses black type on a bright cover and white type on a dark one', () => {
     const bright = new Uint8Array(8 * 4).fill(240);
     const dark = new Uint8Array(8 * 4).fill(10);
-    expect(toneFromRgba(bright, 2, 4)).toBe('light');
-    expect(toneFromRgba(dark, 2, 4)).toBe('dark');
+    expect(titleColorFromRgba(bright, 2, 4)).toBe(COVER_INK);
+    expect(titleColorFromRgba(dark, 2, 4)).toBe(COVER_PAPER);
+  });
+
+  it('ignores a dark bottom when the center is bright', () => {
+    const width = 2;
+    const height = 10;
+    const data = new Uint8Array(width * height * 4);
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      const y = Math.floor(pixel / width);
+      const value = y >= 7 ? 10 : 240;
+      const index = pixel * 4;
+      data[index] = value;
+      data[index + 1] = value;
+      data[index + 2] = value;
+      data[index + 3] = 255;
+    }
+    expect(titleColorFromRgba(data, width, height)).toBe(COVER_INK);
+  });
+
+  it('borrows a dark purple when the center is white and the picture is purple', () => {
+    const width = 8;
+    const height = 8;
+    const data = new Uint8Array(width * height * 4);
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      const x = pixel % width;
+      const y = Math.floor(pixel / width);
+      const inCenter = x >= 2 && x < 6 && y >= 3 && y < 6;
+      const index = pixel * 4;
+      data[index] = inCenter ? 255 : 124;
+      data[index + 1] = inCenter ? 255 : 92;
+      data[index + 2] = inCenter ? 255 : 255;
+      data[index + 3] = 255;
+    }
+    const color = titleColorFromRgba(data, width, height);
+    const red = Number.parseInt(color.slice(1, 3), 16);
+    const green = Number.parseInt(color.slice(3, 5), 16);
+    const blue = Number.parseInt(color.slice(5, 7), 16);
+    expect(color).not.toBe(COVER_PAPER);
+    expect(blue).toBeGreaterThan(green);
+    expect(red + green + blue).toBeLessThan(420);
   });
 });
