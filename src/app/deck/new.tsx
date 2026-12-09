@@ -2,13 +2,14 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { discoveryConfigured, publishDeck } from '@/api/discovery';
+import { loadAccount } from '@/api/account';
+import { discoveryConfigured, syncPublicDeck } from '@/api/discovery';
 import { persistCoverImage, sampleCoverTone } from '@/db/cover';
-import { createDeck, getExportDeck } from '@/db/decks';
+import { createDeck } from '@/db/decks';
 import { createId } from '@/db/ids';
 import type { CoverTone, Visibility } from '@/domain';
 import { Button } from '@/ui/button';
@@ -23,7 +24,28 @@ export default function NewDeckScreen() {
   const [coverUri, setCoverUri] = useState<string | null>(null);
   const [coverTone, setCoverTone] = useState<CoverTone | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const draftKey = useMemo(() => createId(), []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      loadAccount()
+        .then((account) => {
+          if (!cancelled) {
+            setSignedIn(account != null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSignedIn(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const previewTitle = title.trim() || 'Untitled deck';
 
@@ -65,10 +87,7 @@ export default function NewDeckScreen() {
         coverTone,
       });
       if (visibility === 'public') {
-        const deck = getExportDeck(id);
-        if (deck) {
-          void publishDeck(deck).catch(() => undefined);
-        }
+        syncPublicDeck(id);
       }
       router.replace({ pathname: '/deck/[id]', params: { id } });
     } finally {
@@ -119,9 +138,11 @@ export default function NewDeckScreen() {
           </View>
           {visibility === 'public' ? (
             <Text style={styles.meta}>
-              {discoveryConfigured()
-                ? 'This deck is published for discovery. Study on this phone stays local.'
-                : 'Discovery is coming. Public decks still stay on this phone until sync exists.'}
+              {!discoveryConfigured()
+                ? 'Discovery is coming. Public decks still stay on this phone until sync exists.'
+                : signedIn
+                  ? 'This deck is published for discovery. Study on this phone stays local.'
+                  : 'Sign in from Settings to publish this deck. Study on this phone stays local.'}
             </Text>
           ) : null}
         </View>

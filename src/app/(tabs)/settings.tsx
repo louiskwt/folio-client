@@ -1,12 +1,14 @@
-// Settings: local profile (name + avatar), offline note, seed remix entry.
+// Settings: catalog account, local profile (name + avatar), seed remix entry.
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { loadAccount, loginAccount, logoutAccount, registerAccount, type Account } from '@/api/account';
+import { discoveryConfigured } from '@/api/discovery';
 import { persistAvatarImage } from '@/db/avatar';
 import { getProfile, updateProfileAvatar, updateProfileName, type Profile } from '@/db/profile';
 import { Button } from '@/ui/button';
@@ -23,11 +25,22 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<Profile>(() => getProfile());
   const [nameDraft, setNameDraft] = useState(profile.name);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [accountMode, setAccountMode] = useState<'sign-in' | 'create'>('sign-in');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => {
     const next = getProfile();
     setProfile(next);
     setNameDraft(next.name);
+    loadAccount()
+      .then(setAccount)
+      .catch(() => setAccount(null));
   }, []);
 
   useFocusEffect(refresh);
@@ -65,12 +78,161 @@ export default function SettingsScreen() {
     router.push('/seeds');
   }, []);
 
+  const showSignIn = useCallback(() => {
+    setAccountMode('sign-in');
+    setAccountError(null);
+  }, []);
+
+  const showCreate = useCallback(() => {
+    setAccountMode('create');
+    setAccountError(null);
+  }, []);
+
+  const onRegister = useCallback(() => {
+    if (!discoveryConfigured()) {
+      setAccountError('Set the discovery server before creating an account.');
+      return;
+    }
+    setBusy(true);
+    setAccountError(null);
+    registerAccount({ email, password, name: accountName, inviteCode })
+      .then((next) => {
+        setAccount(next);
+        setPassword('');
+        setInviteCode('');
+      })
+      .catch((error: unknown) => {
+        setAccountError(error instanceof Error ? error.message : 'Could not create the account.');
+      })
+      .finally(() => setBusy(false));
+  }, [accountName, email, inviteCode, password]);
+
+  const onLogin = useCallback(() => {
+    if (!discoveryConfigured()) {
+      setAccountError('Set the discovery server before signing in.');
+      return;
+    }
+    setBusy(true);
+    setAccountError(null);
+    loginAccount({ email, password })
+      .then((next) => {
+        setAccount(next);
+        setPassword('');
+      })
+      .catch((error: unknown) => {
+        setAccountError(error instanceof Error ? error.message : 'Could not sign in.');
+      })
+      .finally(() => setBusy(false));
+  }, [email, password]);
+
+  const onLogout = useCallback(() => {
+    setBusy(true);
+    setAccountError(null);
+    logoutAccount()
+      .then(() => setAccount(null))
+      .catch((error: unknown) => {
+        setAccountError(error instanceof Error ? error.message : 'Could not sign out.');
+      })
+      .finally(() => setBusy(false));
+  }, []);
+
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={[styles.homeHeader, { justifyContent: 'flex-start' }]}>
         <Text style={styles.brandTitle}>Settings</Text>
       </View>
-      <View style={[styles.listContent, styles.stack]}>
+      <ScrollView
+        contentContainerStyle={[styles.listContent, styles.stack, { paddingBottom: insets.bottom + 32 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.label}>Account</Text>
+        {account ? (
+          <>
+            <Text style={styles.body}>{account.email}</Text>
+            <Button label="Sign out" onPress={onLogout} disabled={busy} styles={styles} />
+          </>
+        ) : accountMode === 'sign-in' ? (
+          <>
+            <Text style={styles.meta}>Sign in to publish and search public decks.</Text>
+            <TextInput
+              accessibilityLabel="Email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="Email"
+              placeholderTextColor={palette.secondary}
+              style={styles.input}
+              value={email}
+            />
+            <TextInput
+              accessibilityLabel="Password"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setPassword}
+              placeholder="Password"
+              placeholderTextColor={palette.secondary}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+            <Button label="Sign in" onPress={onLogin} disabled={busy} kind="primary" styles={styles} />
+            <Pressable accessibilityRole="button" onPress={showCreate}>
+              <Text style={styles.meta}>Create account</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.meta}>Create an account with the invite code.</Text>
+            <TextInput
+              accessibilityLabel="Email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="Email"
+              placeholderTextColor={palette.secondary}
+              style={styles.input}
+              value={email}
+            />
+            <TextInput
+              accessibilityLabel="Password"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setPassword}
+              placeholder="Password"
+              placeholderTextColor={palette.secondary}
+              secureTextEntry
+              style={styles.input}
+              value={password}
+            />
+            <TextInput
+              accessibilityLabel="Account name"
+              autoCapitalize="words"
+              onChangeText={setAccountName}
+              placeholder="Name"
+              placeholderTextColor={palette.secondary}
+              style={styles.input}
+              value={accountName}
+            />
+            <TextInput
+              accessibilityLabel="Invite code"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={setInviteCode}
+              placeholder="Invite code"
+              placeholderTextColor={palette.secondary}
+              secureTextEntry
+              style={styles.input}
+              value={inviteCode}
+            />
+            <Button label="Create account" onPress={onRegister} disabled={busy} kind="primary" styles={styles} />
+            <Pressable accessibilityRole="button" onPress={showSignIn}>
+              <Text style={styles.meta}>Sign in</Text>
+            </Pressable>
+          </>
+        )}
+        {accountError ? <Text style={styles.meta}>{accountError}</Text> : null}
         <Text style={styles.label}>Profile</Text>
         <View style={styles.settingsProfileRow}>
           <Pressable
@@ -113,10 +275,14 @@ export default function SettingsScreen() {
           light or dark setting.
         </Text>
         <Text style={styles.meta}>
-          Public discovery is coming; marking a deck public still stores it only locally.
+          {discoveryConfigured()
+            ? account
+              ? 'This account can publish and search public decks. Studying and export stay on this phone.'
+              : 'Sign in to publish and search public decks. Studying and export stay on this phone.'
+            : 'Public discovery is coming; marking a deck public still stores it only locally.'}
         </Text>
         <Button label="Remix a seed" onPress={openSeeds} styles={styles} />
-      </View>
+      </ScrollView>
     </View>
   );
 }
