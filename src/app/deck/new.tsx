@@ -2,14 +2,16 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { persistCoverImage } from '@/db/cover';
+import { loadAccount } from '@/api/account';
+import { discoveryConfigured, syncPublicDeck } from '@/api/discovery';
+import { persistCoverImage, sampleCoverTone } from '@/db/cover';
 import { createDeck } from '@/db/decks';
 import { createId } from '@/db/ids';
-import type { Visibility } from '@/domain';
+import type { CoverTone, Visibility } from '@/domain';
 import { Button } from '@/ui/button';
 import { DeckTile } from '@/ui/deck-tile';
 import { useAppStyles, usePalette } from '@/ui/theme';
@@ -20,8 +22,30 @@ export default function NewDeckScreen() {
   const [title, setTitle] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('private');
   const [coverUri, setCoverUri] = useState<string | null>(null);
+  const [coverTone, setCoverTone] = useState<CoverTone | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const draftKey = useMemo(() => createId(), []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      loadAccount()
+        .then((account) => {
+          if (!cancelled) {
+            setSignedIn(account != null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSignedIn(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   const previewTitle = title.trim() || 'Untitled deck';
 
@@ -41,6 +65,7 @@ export default function NewDeckScreen() {
     try {
       const uri = await persistCoverImage(result.assets[0].uri, draftKey);
       setCoverUri(uri);
+      setCoverTone(await sampleCoverTone(uri));
     } catch {
       Alert.alert('Cover', 'Could not save that image on this phone.');
     }
@@ -48,6 +73,7 @@ export default function NewDeckScreen() {
 
   const clearCover = useCallback(() => {
     setCoverUri(null);
+    setCoverTone(null);
   }, []);
 
   const continueCreate = useCallback(async () => {
@@ -58,12 +84,16 @@ export default function NewDeckScreen() {
         title: previewTitle,
         visibility,
         coverUri,
+        coverTone,
       });
+      if (visibility === 'public') {
+        syncPublicDeck(id);
+      }
       router.replace({ pathname: '/deck/[id]', params: { id } });
     } finally {
       setBusy(false);
     }
-  }, [busy, coverUri, previewTitle, visibility]);
+  }, [busy, coverTone, coverUri, previewTitle, visibility]);
 
   return (
     <>
@@ -108,7 +138,11 @@ export default function NewDeckScreen() {
           </View>
           {visibility === 'public' ? (
             <Text style={styles.meta}>
-              Discovery is coming. Public decks still stay on this phone until sync exists.
+              {!discoveryConfigured()
+                ? 'Discovery is coming. Public decks still stay on this phone until sync exists.'
+                : signedIn
+                  ? 'This deck is published for discovery. Study on this phone stays local.'
+                  : 'Sign in from Settings to publish this deck. Study on this phone stays local.'}
             </Text>
           ) : null}
         </View>
@@ -131,7 +165,7 @@ export default function NewDeckScreen() {
           <Text style={styles.label}>Preview</Text>
           <View style={{ maxWidth: 200, alignSelf: 'center', width: '55%' }}>
             <DeckTile
-              item={{ id: 'preview', title: previewTitle, cardCount: 0, coverUri }}
+              item={{ id: 'preview', title: previewTitle, cardCount: 0, coverUri, coverTone }}
               styles={styles}
               onPress={() => undefined}
               showMetaOnCover

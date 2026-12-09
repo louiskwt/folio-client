@@ -1,6 +1,6 @@
-// Public discovery. The pill and seed chips stay; the grid is a masonry of catalog decks.
-// HKDSE still opens the bundled seed. Other chips stay quiet.
-// Every focus drops the grid and shimmers until the catalog answers.
+// Public discovery. The pill stays. The grid is a masonry of catalog decks.
+// HKDSE opens the bundled seed. The other chips filter by tag.
+// Every signed-in visit drops the grid, publishes local public decks, and shimmers until the catalog answers.
 
 import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
@@ -9,7 +9,8 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DiscoveryError, discoveryConfigured, searchPublicDecks, type PublicDeckHit } from '@/api/discovery';
+import { DiscoveryError, discoveryConfigured, searchPublicDecks, syncLocalPublicDecks, whenCatalogQuiet, type PublicDeckHit } from '@/api/discovery';
+import { hasSession } from '@/api/session';
 import { DeckTile, tileHeightFor, type DeckTileModel } from '@/ui/deck-tile';
 import { useShimmerOpacity } from '@/ui/shimmer';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
@@ -17,7 +18,7 @@ import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 type DiscoveryChip = {
   id: string;
   label: string;
-  /** Live seed route when set; otherwise a quiet no-op until that seed exists. */
+  /** Live seed route when set; otherwise the chip filters the catalog by its label. */
   opensSeeds: boolean;
 };
 
@@ -56,12 +57,18 @@ function rowType(item: SearchRow): string {
   return item.kind;
 }
 
+function catalogKey(query: string, tag: string | undefined): string {
+  return `${tag ?? ''}\n${query}`;
+}
+
 const Chip = memo(function Chip({
   chip,
+  selected,
   styles,
   onPress,
 }: {
   chip: DiscoveryChip;
+  selected: boolean;
   styles: AppStyles;
   onPress: (chip: DiscoveryChip) => void;
 }) {
@@ -69,11 +76,11 @@ const Chip = memo(function Chip({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !chip.opensSeeds }}
+      accessibilityState={{ selected }}
       onPress={handlePress}
       style={({ pressed }) => [
         styles.discoveryChip,
-        pressed && chip.opensSeeds ? styles.discoveryChipPressed : undefined,
+        selected || (pressed && chip.opensSeeds) ? styles.discoveryChipPressed : undefined,
       ]}
     >
       <Text style={styles.discoveryChipText}>{chip.label}</Text>
@@ -134,12 +141,15 @@ export default function SearchScreen() {
   const configured = discoveryConfigured();
   const shimmer = useShimmerOpacity();
   const [query, setQuery] = useState('');
+  const [tag, setTag] = useState<string | undefined>(undefined);
   const [hits, setHits] = useState<PublicDeckHit[]>([]);
   const [phase, setPhase] = useState<Phase>(configured ? 'loading' : 'off');
   const [listWidth, setListWidth] = useState(0);
   const requestId = useRef(0);
   const queryRef = useRef('');
-  const loadedQuery = useRef<string | null>(null);
+  const tagRef = useRef<string | undefined>(undefined);
+  const loadedKey = useRef<string | null>(null);
+  const signedIn = useRef(false);
   const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onChangeQuery = useCallback((next: string) => {
@@ -147,7 +157,7 @@ export default function SearchScreen() {
     setQuery(next);
   }, []);
 
-  const load = useCallback((nextQuery: string, showShimmer: boolean) => {
+  const load = useCallback((nextQuery: string, nextTag: string | undefined, showShimmer: boolean) => {
     if (!discoveryConfigured()) {
       return;
     }
@@ -156,10 +166,18 @@ export default function SearchScreen() {
     if (showShimmer) {
       setHits([]);
       setPhase('loading');
+      syncLocalPublicDecks();
     }
-    void searchPublicDecks(nextQuery)
-      .then((next) => {
+    const ready = showShimmer ? whenCatalogQuiet() : Promise.resolve();
+    void ready
+      .then(() => {
         if (requestId.current !== id) {
+          return null;
+        }
+        return searchPublicDecks(nextQuery, nextTag);
+      })
+      .then((next) => {
+        if (next === null || requestId.current !== id) {
           return;
         }
         setHits(next);
@@ -170,7 +188,12 @@ export default function SearchScreen() {
           return;
         }
         setHits([]);
-        setPhase(error instanceof DiscoveryError && error.status === 401 ? 'signed-out' : 'error');
+        if (error instanceof DiscoveryError && error.status === 401) {
+          signedIn.current = false;
+          setPhase('signed-out');
+          return;
+        }
+        setPhase('error');
       });
   }, []);
 
@@ -180,10 +203,29 @@ export default function SearchScreen() {
         clearTimeout(queryTimer.current);
         queryTimer.current = null;
       }
-      const current = queryRef.current;
-      loadedQuery.current = current;
-      load(current, true);
+      if (!discoveryConfigured()) {
+        return;
+      }
+      let cancelled = false;
+      void hasSession().then((present) => {
+        if (cancelled) {
+          return;
+        }
+        signedIn.current = present;
+        if (!present) {
+          requestId.current += 1;
+          setHits([]);
+          setPhase('signed-out');
+          loadedKey.current = null;
+          return;
+        }
+        const currentQuery = queryRef.current;
+        const currentTag = tagRef.current;
+        loadedKey.current = catalogKey(currentQuery, currentTag);
+        load(currentQuery, currentTag, true);
+      });
       return () => {
+        cancelled = true;
         if (queryTimer.current) {
           clearTimeout(queryTimer.current);
           queryTimer.current = null;
@@ -196,12 +238,16 @@ export default function SearchScreen() {
   );
 
   useEffect(() => {
-    if (!configured || loadedQuery.current === null || loadedQuery.current === query) {
+    if (!configured || !signedIn.current) {
+      return;
+    }
+    const key = catalogKey(query, tag);
+    if (loadedKey.current === null || loadedKey.current === key) {
       return;
     }
     const handle = setTimeout(() => {
-      loadedQuery.current = query;
-      load(query, false);
+      loadedKey.current = key;
+      load(query, tag, false);
     }, 300);
     queryTimer.current = handle;
     return () => {
@@ -210,7 +256,7 @@ export default function SearchScreen() {
         queryTimer.current = null;
       }
     };
-  }, [configured, load, query]);
+  }, [configured, load, query, tag]);
 
   const catalog = useMemo(() => {
     const tiles: SearchTile[] = [];
@@ -248,10 +294,16 @@ export default function SearchScreen() {
   );
 
   const onChip = useCallback((chip: DiscoveryChip) => {
-    if (!chip.opensSeeds) {
+    if (chip.opensSeeds) {
+      router.push('/seeds');
       return;
     }
-    router.push('/seeds');
+    if (!discoveryConfigured()) {
+      return;
+    }
+    const next = tagRef.current === chip.label ? undefined : chip.label;
+    tagRef.current = next;
+    setTag(next);
   }, []);
 
   const columnWidth = listWidth > 0 ? (listWidth - 24) / 2 : 160;
@@ -282,29 +334,26 @@ export default function SearchScreen() {
   }, []);
 
   const empty = useMemo(() => {
-    if (phase === 'loading' || phase === 'off') {
+    if (phase === 'loading' || phase === 'off' || phase === 'ready') {
       return null;
     }
-    return (
-      <Text style={styles.discoverySoon}>
-        {phase === 'signed-out'
-          ? 'Sign in from Settings to search public decks.'
-          : phase === 'error'
-            ? 'Couldn’t reach discovery.'
-            : 'No public decks yet.'}
-      </Text>
-    );
-  }, [phase, styles]);
+    const message =
+      phase === 'signed-out'
+        ? 'Sign in from Settings to search public decks.'
+        : phase === 'error'
+          ? 'Couldn’t reach discovery.'
+          : query.trim() || tag
+            ? 'No public decks match.'
+            : 'No public decks yet.';
+    return <Text style={styles.discoverySoon}>{message}</Text>;
+  }, [phase, query, styles, tag]);
 
-  const intro = (
-    <View style={styles.discoveryIntro}>
-      <Text style={styles.discoveryTitle}>Find decks and ideas</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.discoveryChipRow}>
-        {DISCOVERY_CHIPS.map((chip) => (
-          <Chip key={chip.id} chip={chip} styles={styles} onPress={onChip} />
-        ))}
-      </ScrollView>
-    </View>
+  const chips = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.discoveryChipRow}>
+      {DISCOVERY_CHIPS.map((chip) => (
+        <Chip key={chip.id} chip={chip} selected={tag === chip.label} styles={styles} onPress={onChip} />
+      ))}
+    </ScrollView>
   );
 
   return (
@@ -324,7 +373,10 @@ export default function SearchScreen() {
       </View>
       {configured ? (
         <>
-          {intro}
+          <View style={styles.discoveryIntro}>
+            <Text style={styles.discoveryTitle}>Find decks and ideas</Text>
+            {chips}
+          </View>
           <FlashList
             data={data}
             renderItem={renderItem}
@@ -346,15 +398,7 @@ export default function SearchScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.discoveryContent} keyboardShouldPersistTaps="handled">
           <Text style={styles.discoveryTitle}>Find decks and ideas</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.discoveryChipRow}
-          >
-            {DISCOVERY_CHIPS.map((chip) => (
-              <Chip key={chip.id} chip={chip} styles={styles} onPress={onChip} />
-            ))}
-          </ScrollView>
+          {chips}
           <Text style={styles.discoverySoon}>Discover public decks soon</Text>
           <View style={styles.discoveryGhostRow}>
             <View style={styles.discoveryGhostTile} />

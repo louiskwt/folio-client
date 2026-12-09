@@ -15,7 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fetchPublicDeck } from '@/api/discovery';
-import { copyPublicDeck } from '@/db/decks';
+import { copyImportedDeck } from '@/db/decks';
 import { cardPreview, type Deck } from '@/domain';
 import { CardHeap, fitPortrait, type HeapCard } from '@/ui/card-heap';
 import { useReducedMotion } from '@/ui/motion';
@@ -130,7 +130,7 @@ function DiscoverBody({
     setSaving(true);
     setRemixError(null);
     try {
-      const id = copyPublicDeck(deck, coverUrl.length > 0 ? coverUrl : null);
+      const id = copyImportedDeck(deck, coverUrl.length > 0 ? coverUrl : null);
       router.replace({ pathname: '/deck/[id]', params: { id } });
     } catch {
       savingRef.current = false;

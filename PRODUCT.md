@@ -29,16 +29,16 @@ Decks are field-structured study objects with a recipe and practice verdicts, no
 
 Confirmed today:
 
-- Private decks on device; `visibility` exists in storage but is always `private` in beta.
+- Private decks stay on the device. A deck can be marked public. It is published only when `EXPO_PUBLIC_FOLIO_API` is set and the learner is signed in to the SynapseCore dev catalog.
 - Create blank deck or remix a seed; edit title, fields, cards; practice (recall/spelling); export via system share sheet.
-- No network for study/export in the current beta.
+- Study and export do not use the network. Search and publish call the dev catalog only when that API URL is set. With no URL, Search stays on the device.
 
 Confirmed product direction (UI and planning must assume these are real):
 
 - **Home** is the user’s **private library**, laid out like a Pinterest Saved-style masonry tile grid (2 columns), not a simple list.
 - Starting a deck (blank, not remix) collects: **name**, **public or not** (radio), and **optional cover image**, with a **live preview of how the deck tile will look** on Home.
 - Deck editing becomes freer and airier: insert a text/editing field row for card content; cards can **flip** (front/back). Card data-model details are deferred; UI must not invent a conflicting schema.
-- Shared discovery of public decks is a **real near-term promise**; Home remains private library first. Discovery surfaces come next, not instead of the private grid.
+- The dev catalog is live. Home remains the private library. Discovery stays off until `EXPO_PUBLIC_FOLIO_API` is set, and it does not replace the private grid.
 
 Confirmed navigation and chrome:
 

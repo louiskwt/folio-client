@@ -9,7 +9,8 @@ export type Scaffold =
   | { kind: 'tiles'; tokens: string[]; hidden: number[]; bank: string[]; answer: string }
   | { kind: 'cloze-tiles'; before: string; after: string; answer: string; bank: string[]; caption: string }
   | { kind: 'cloze-type'; before: string; after: string; answer: string; phrase: boolean; caption: string }
-  | { kind: 'type'; answer: string; phrase: boolean };
+  | { kind: 'type'; answer: string; phrase: boolean }
+  | { kind: 'boolean'; statement: string; answer: string };
 
 export function asRung(value: unknown): Rung {
   if (value === 1 || value === 2 || value === 3 || value === 4) {

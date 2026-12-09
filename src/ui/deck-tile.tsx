@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { coverTitleColor, type CoverTone } from '@/domain';
+
 import { tileAspect, type AppStyles } from './theme';
 
 export type DeckTileModel = {
@@ -9,6 +11,7 @@ export type DeckTileModel = {
   title: string;
   cardCount: number;
   coverUri: string | null;
+  coverTone?: CoverTone | null;
 };
 
 type DeckTileProps = {
@@ -22,7 +25,6 @@ type DeckTileProps = {
 };
 
 const TILE_RATIOS = [1.25, 1.35, 1.45, 1.55, 1.65] as const;
-const COVER_FACE = { aspectRatio: undefined, backgroundColor: 'transparent', flex: 1 } as const;
 
 /** Stagger portrait heights so two columns read as masonry without loading cover dimensions. */
 export function tileHeightFor(id: string, columnWidth: number): number {
@@ -58,6 +60,7 @@ export const DeckTile = memo(function DeckTile({
   }, [item.coverUri]);
 
   const meta = countLabel(item.cardCount);
+  const titleColor = coverTitleColor(item.coverTone);
   const sizeStyle = height != null ? { height, width: '100%' as const } : { aspectRatio: tileAspect, width: '100%' as const };
 
   return (
@@ -68,7 +71,7 @@ export const DeckTile = memo(function DeckTile({
       style={({ pressed }) => [styles.tile, sizeStyle, pressed ? styles.tilePressed : undefined]}
     >
       {coverUri ? (
-        <View style={{ flex: 1 }}>
+        <>
           <Image
             source={{ uri: coverUri }}
             style={styles.tileCover}
@@ -76,15 +79,13 @@ export const DeckTile = memo(function DeckTile({
             recyclingKey={item.id}
             onError={onCoverError}
           />
-          {showMetaOnCover ? (
-            <View style={[styles.tileTitleOnly, COVER_FACE]}>
-              <Text style={styles.tileCoverTitle} numberOfLines={3}>
-                {item.title}
-              </Text>
-              <Text style={styles.tileCoverMeta}>{meta}</Text>
-            </View>
-          ) : null}
-        </View>
+          <View pointerEvents="none" style={styles.tileCoverCopy}>
+            <Text style={[styles.tileTitle, { color: titleColor }]} numberOfLines={4}>
+              {item.title}
+            </Text>
+            {showMetaOnCover ? <Text style={[styles.tileMeta, { color: titleColor }]}>{meta}</Text> : null}
+          </View>
+        </>
       ) : (
         <View style={[styles.tileTitleOnly, height != null ? { aspectRatio: undefined, flex: 1 } : null]}>
           <Text style={styles.tileTitle} numberOfLines={4}>

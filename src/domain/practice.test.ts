@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { RECALL_BLANK, concealRecalled, contentForFace } from './faces';
 import {
   addField,
+  cardFlip,
   moveExtraField,
   moveField,
   recipeForFields,
@@ -48,6 +50,51 @@ const fixtureRows = [
     example: 'Residents are ___ to accept it yet.',
   },
 ];
+
+describe('card flip', () => {
+  const values = {
+    headword: 'maintain',
+    sense: 'keep something at the same level',
+    example: 'We must maintain the standard.',
+  };
+  const fields = ['headword', 'sense', 'example'];
+
+  it('keeps the word on the face and turns to the sense', () => {
+    expect(cardFlip(values, fields, { promptField: 'sense', answerField: 'headword' })).toEqual({
+      face: 'maintain',
+      back: 'keep something at the same level',
+    });
+  });
+});
+
+describe('conceal recalled field', () => {
+  const values = {
+    headword: 'maintain',
+    sense: 'keep something at the same level',
+    example: 'We must maintain the standard.',
+  };
+  const recipe = { promptField: 'sense', answerField: 'headword', mode: 'recall' as const };
+  const fields = ['headword', 'sense', 'example'];
+
+  it('drops the headword from both faces when that side is asked', () => {
+    const shown = concealRecalled(values, 'headword', null);
+    const front = contentForFace(shown, fields, recipe, 'front');
+    const back = contentForFace(shown, fields, recipe, 'back');
+    expect(front.primary).toBe('keep something at the same level');
+    expect(back.primary).toBe(RECALL_BLANK);
+    expect(`${front.primary}\n${front.secondary}\n${back.primary}\n${back.secondary}`).not.toContain('maintain');
+  });
+
+  it('drops the sense when the other side is asked', () => {
+    const reverse = { ...recipe, promptField: 'headword', answerField: 'sense' };
+    const shown = concealRecalled(values, 'sense', null);
+    const front = contentForFace(shown, fields, reverse, 'front');
+    const back = contentForFace(shown, fields, reverse, 'back');
+    expect(front.primary).toBe('maintain');
+    expect(back.primary).toBe(RECALL_BLANK);
+    expect(`${front.primary}\n${front.secondary}\n${back.secondary}`).not.toContain('keep something at the same level');
+  });
+});
 
 describe('practice', () => {
   it('matches a trimmed response without caring about case', () => {

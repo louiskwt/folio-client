@@ -44,17 +44,56 @@ export type DeckParent = {
   title: string;
 };
 
+/** FSRS memory for one recall target. Times are epoch milliseconds. */
+export type MemoryState = {
+  due: number;
+  stability: number;
+  difficulty: number;
+  scheduledDays: number;
+  learningSteps: number;
+  reps: number;
+  lapses: number;
+  /** 0 new, 1 learning, 2 review, 3 relearning. */
+  state: number;
+  lastReview: number | null;
+};
+
+/** One schedulable fact on a card. An empty span recalls the whole answer field. */
+export type RecallTarget = {
+  id: string;
+  cardId: string;
+  promptField: string;
+  answerField: string;
+  span: string | null;
+  suspended: boolean;
+  memory: MemoryState;
+};
+
+export type CardTag = {
+  cardId: string;
+  tagId: string;
+  name: string;
+};
+
+/** Title color for a cover: a #rrggbb chosen from the picture, or a legacy light/dark mark. */
+export type CoverTone = 'light' | 'dark' | `#${string}`;
+
 export type Deck = {
   id: string;
   title: string;
   visibility: Visibility;
   parent: DeckParent | null;
   fields: string[];
+  /** Field name → whether practice schedules it. Recipe headings are tested. */
+  fieldTested: Record<string, boolean>;
+  bothSides: boolean;
   recipe: Recipe;
   reviewMisses: boolean;
   order: string[];
   cards: Map<string, Card>;
   attempts: Attempt[];
+  targets: RecallTarget[];
+  tags: CardTag[];
   createdAt: number;
   updatedAt: number;
 };
