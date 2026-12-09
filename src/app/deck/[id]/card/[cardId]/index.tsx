@@ -236,7 +236,7 @@ export default function CardEditScreen() {
       setSavedId(saved.id);
     }
     syncPublicDeck(id);
-    return saved.id;
+    return { id: saved.id };
   }, [id, savedId, values]);
 
   const save = useCallback(() => {

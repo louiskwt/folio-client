@@ -1,3 +1,5 @@
+// Catalog account. Sign-in stores the bearer token that discovery requests send.
+
 import { clearSession, readAccount, readToken, saveSession, type Account } from './session';
 
 export type { Account };

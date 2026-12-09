@@ -941,19 +941,21 @@ export function remixSeed(seed: SeedList): string {
 }
 
 /** A discovered deck becomes a private copy. Its schedule starts fresh on this phone. */
-export function copyImportedDeck(source: Deck): string {
+export function copyImportedDeck(source: Deck, coverUri: string | null = null): string {
   const db = getDatabase();
   const id = createId();
   const now = Date.now();
+  const cover = coverUri && coverUri.length > 0 ? coverUri : null;
   const idMap = new Map<string, string>();
   db.withTransactionSync(() => {
     db.runSync(
       `INSERT INTO decks (
          id, title, visibility, cover_uri, parent_id, parent_title,
          recipe_prompt_field, recipe_answer_field, recipe_mode, review_misses, both_sides, created_at, updated_at
-       ) VALUES (?, ?, 'private', NULL, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+       ) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
       id,
       source.title,
+      cover,
       source.id,
       source.title,
       source.recipe.promptField,

@@ -232,7 +232,7 @@ export default function SettingsScreen() {
             </Pressable>
           </>
         )}
-        {accountError ? <Text style={styles.meta}>{accountError}</Text> : null}
+        {accountError ? <Text style={styles.error}>{accountError}</Text> : null}
         <Text style={styles.label}>Profile</Text>
         <View style={styles.settingsProfileRow}>
           <Pressable
@@ -242,20 +242,14 @@ export default function SettingsScreen() {
             style={styles.settingsAvatar}
           >
             {profile.avatarUri ? (
-              <Image
-                source={{ uri: profile.avatarUri }}
-                style={styles.homeAvatarImage}
-                contentFit="cover"
-              />
+              <Image source={{ uri: profile.avatarUri }} style={styles.homeAvatarImage} contentFit="cover" />
             ) : (
               <Text style={styles.homeAvatarText}>{initialFor(nameDraft || profile.name)}</Text>
             )}
           </Pressable>
           <View style={{ flex: 1, gap: 8 }}>
             <Button label="Change photo" onPress={pickAvatar} styles={styles} />
-            {profile.avatarUri ? (
-              <Button label="Remove photo" onPress={clearAvatar} styles={styles} />
-            ) : null}
+            {profile.avatarUri ? <Button label="Remove photo" onPress={clearAvatar} styles={styles} /> : null}
           </View>
         </View>
         <Text style={styles.label}>Name</Text>
