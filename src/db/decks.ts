@@ -641,3 +641,46 @@ export function remixSeed(seed: SeedList): string {
   });
   return id;
 }
+
+/** A discovered deck becomes a private copy. Its schedule starts fresh on this phone. */
+export function copyPublicDeck(source: Deck, coverUri: string | null): string {
+  const db = getDatabase();
+  const id = createId();
+  const now = Date.now();
+  const cover = coverUri && coverUri.length > 0 ? coverUri : null;
+  db.withTransactionSync(() => {
+    db.runSync(
+      `INSERT INTO decks (
+         id, title, visibility, cover_uri, parent_id, parent_title,
+         recipe_prompt_field, recipe_answer_field, recipe_mode, review_misses, created_at, updated_at
+       ) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      id,
+      source.title,
+      cover,
+      source.id,
+      source.title,
+      source.recipe.promptField,
+      source.recipe.answerField,
+      source.recipe.mode,
+      now,
+      now,
+    );
+    replaceFields(db, id, source.fields);
+    let position = 0;
+    for (const cardId of source.order) {
+      const card = source.cards.get(cardId);
+      if (!card) {
+        continue;
+      }
+      db.runSync(
+        'INSERT INTO cards (id, deck_id, position, "values") VALUES (?, ?, ?, ?)',
+        createId(),
+        id,
+        position,
+        JSON.stringify(valuesForFields(card.values, source.fields)),
+      );
+      position += 1;
+    }
+  });
+  return id;
+}

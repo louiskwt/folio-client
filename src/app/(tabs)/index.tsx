@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { listDecks, type DeckSummary } from '@/db/decks';
 import { getProfile, type Profile } from '@/db/profile';
 import { Button } from '@/ui/button';
-import { DeckTile } from '@/ui/deck-tile';
+import { DeckTile, tileHeightFor } from '@/ui/deck-tile';
 import { HomeProfile } from '@/ui/home-profile';
 import { IconButton } from '@/ui/icon-button';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
@@ -18,16 +18,6 @@ const folioMark = require('../../../assets/images/folio-mark.png');
 
 function keyExtractor(item: DeckSummary) {
   return item.id;
-}
-
-/** Stagger portrait heights so two columns read as masonry without loading cover dimensions. */
-function tileHeightFor(id: string, columnWidth: number): number {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash + id.charCodeAt(i) * (i + 1)) % 5;
-  }
-  const ratios = [1.25, 1.35, 1.45, 1.55, 1.65];
-  return Math.round(columnWidth * ratios[hash]);
 }
 
 const HomeTile = memo(function HomeTile({
@@ -43,7 +33,13 @@ const HomeTile = memo(function HomeTile({
 }) {
   return (
     <View style={{ padding: 6 }}>
-      <DeckTile item={item} styles={styles} onPress={onPress} height={tileHeightFor(item.id, columnWidth)} />
+      <DeckTile
+        item={item}
+        styles={styles}
+        onPress={onPress}
+        height={tileHeightFor(item.id, columnWidth)}
+        showMetaOnCover
+      />
     </View>
   );
 });

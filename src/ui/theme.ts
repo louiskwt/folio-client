@@ -331,6 +331,52 @@ function createStyles(colors: Palette) {
       borderWidth: 1.5,
       flex: 1,
     },
+    discoveryIntro: {
+      gap: space.md,
+      paddingBottom: space.sm,
+      paddingHorizontal: space.xl,
+    },
+    previewBody: {
+      flex: 1,
+      gap: space.lg,
+      paddingHorizontal: space.xl,
+      paddingTop: space.lg,
+    },
+    previewHeap: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    previewShimmerBar: {
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      height: 28,
+      width: '68%',
+    },
+    previewShimmerButton: {
+      backgroundColor: colors.surface,
+      borderRadius: radii.md,
+      height: 44,
+    },
+    sheenHost: {
+      overflow: 'hidden',
+    },
+    sheen: {
+      backgroundColor: 'rgba(255,255,255,0.38)',
+      bottom: -16,
+      position: 'absolute',
+      top: -16,
+      width: 56,
+    },
+    heapCount: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 13,
+      lineHeight: 18,
+      marginTop: space.md,
+      textAlign: 'center',
+    },
     homeProfileCopy: {
       flex: 1,
       gap: 2,

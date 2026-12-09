@@ -48,7 +48,8 @@
         {
           "photosPermission": "Folio uses your photos for optional deck covers and your profile picture."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
