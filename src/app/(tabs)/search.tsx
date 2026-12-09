@@ -1,12 +1,20 @@
 // Empty discovery shell: search field + seed chips. Private decks stay on Home.
 // Chip labels match the build guide; only HKDSE opens the live seed remix flow.
 
-import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { discoveryConfigured, fetchPublicDeck, searchPublicDecks, type PublicDeckHit } from '@/api/discovery';
+import {
+  discoveryConfigured,
+  fetchPublicDeck,
+  searchPublicDecks,
+  syncLocalPublicDecks,
+  whenCatalogQuiet,
+  type PublicDeckHit,
+} from '@/api/discovery';
+import { hasSession } from '@/api/session';
 import { copyImportedDeck } from '@/db/decks';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
 
@@ -57,33 +65,71 @@ export default function SearchScreen() {
   const [tag, setTag] = useState<string | undefined>(undefined);
   const [hits, setHits] = useState<PublicDeckHit[]>([]);
   const [status, setStatus] = useState<string | null>(null);
+  const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
+  const [focusTick, setFocusTick] = useState(0);
   const configured = discoveryConfigured();
+  const typedQuery = useRef(query);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      hasSession().then((signedIn) => {
+        if (cancelled) {
+          return;
+        }
+        setSession(signedIn ? 'in' : 'out');
+        if (signedIn) {
+          setFocusTick((tick) => tick + 1);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   useEffect(() => {
-    if (!configured) {
+    if (!configured || session !== 'in') {
       return;
     }
     let cancelled = false;
+    const queryEdited = typedQuery.current !== query;
+    typedQuery.current = query;
     const timer = setTimeout(() => {
-      searchPublicDecks(query, tag)
-        .then((next) => {
-          if (!cancelled) {
-            setHits(next);
-            setStatus(next.length === 0 ? 'No public decks match.' : null);
+      void (async () => {
+        if (!queryEdited) {
+          syncLocalPublicDecks();
+          await whenCatalogQuiet();
+        }
+        if (cancelled) {
+          return;
+        }
+        try {
+          const next = await searchPublicDecks(query, tag);
+          if (cancelled) {
+            return;
           }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setHits([]);
-            setStatus('Couldn’t reach discovery.');
+          setHits(next);
+          setStatus(next.length === 0 ? 'No public decks match.' : null);
+        } catch {
+          if (cancelled) {
+            return;
           }
-        });
-    }, 300);
+          const signedIn = await hasSession();
+          if (cancelled) {
+            return;
+          }
+          setHits([]);
+          setSession(signedIn ? 'in' : 'out');
+          setStatus(signedIn ? 'Couldn’t reach discovery.' : null);
+        }
+      })();
+    }, queryEdited ? 300 : 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [configured, query, tag]);
+  }, [configured, focusTick, query, session, tag]);
 
   const onChip = useCallback((chip: DiscoveryChip) => {
     if (chip.opensSeeds) {
@@ -135,20 +181,7 @@ export default function SearchScreen() {
             <Chip key={chip.id} chip={chip} styles={styles} onPress={onChip} />
           ))}
         </ScrollView>
-        {configured ? (
-          <View style={{ gap: 12 }}>
-            {tag ? <Text style={styles.meta}>Tag · {tag}</Text> : null}
-            {status ? <Text style={styles.discoverySoon}>{status}</Text> : null}
-            {hits.map((hit) => (
-              <Pressable key={hit.id} accessibilityRole="button" onPress={() => void openHit(hit)} style={styles.row}>
-                <Text style={styles.rowTitle}>{hit.title}</Text>
-                <Text style={styles.meta}>
-                  {hit.cardCount} cards{hit.tags.length > 0 ? ` · ${hit.tags.join(', ')}` : ''}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : (
+        {!configured ? (
           <>
             <Text style={styles.discoverySoon}>Discover public decks soon</Text>
             <View style={styles.discoveryGhostRow}>
@@ -156,7 +189,22 @@ export default function SearchScreen() {
               <View style={styles.discoveryGhostTile} />
             </View>
           </>
-        )}
+        ) : session === 'out' ? (
+          <Text style={styles.discoverySoon}>Sign in from Settings to search public decks.</Text>
+        ) : session === 'in' ? (
+          <View style={{ gap: 12 }}>
+            {tag ? <Text style={styles.meta}>Tag · {tag}</Text> : null}
+            {status ? <Text style={styles.discoverySoon}>{status}</Text> : null}
+            {hits.map((hit) => (
+              <Pressable key={hit.id} accessibilityRole="button" onPress={() => void openHit(hit)} style={styles.row}>
+                <Text style={styles.rowTitle}>{hit.title}</Text>
+                <Text style={styles.meta}>
+                  {`${hit.cardCount === 1 ? '1 card' : `${hit.cardCount} cards`}${hit.tags.length > 0 ? ` · ${hit.tags.join(', ')}` : ''}`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

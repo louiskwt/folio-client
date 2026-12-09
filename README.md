@@ -1,8 +1,8 @@
 # Folio
 
-Folio is an offline study app. A **deck** is a private set of cards on this phone. Each deck names its fields, chooses which field is the prompt and which is the answer, and can be practiced or exported. Studying and export stay on the device. The system share sheet is how a file leaves the phone.
+Folio is a study app. A **deck** is a private set of cards on this phone. Each deck names its fields, chooses which field is the prompt and which is the answer, and can be practiced or exported. Studying and export stay on the device. The system share sheet is how a file leaves the phone.
 
-The app lives on `feat/folio-beta`. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
+The private library stays on the device. The public catalog is SynapseCore, and the app calls it only when `EXPO_PUBLIC_FOLIO_API` is set. Sign in from Settings to search and publish. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
 
 ## Run
 

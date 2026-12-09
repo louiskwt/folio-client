@@ -1,7 +1,12 @@
 // Public discovery. Screens call this module. With no EXPO_PUBLIC_FOLIO_API the calls no-op
 // and Search keeps its offline copy.
 
+import { getExportDeck, listDecks } from '@/db/decks';
 import { parseFolioJson, toFolioJson, type Deck } from '@/domain';
+
+import { clearSession, readToken } from './session';
+
+let catalogWrite: Promise<void> = Promise.resolve();
 
 export type PublicDeckHit = {
   id: string;
@@ -27,14 +32,19 @@ export function discoveryConfigured(): boolean {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
+  const token = await readToken();
   const response = await fetch(`${baseUrl()}${path}`, {
     ...init,
     headers: {
       Accept: 'application/json',
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init?.headers,
     },
   });
+  if (response.status === 401) {
+    await clearSession();
+  }
   if (!response.ok) {
     throw new Error(`Discovery ${response.status}`);
   }
@@ -62,22 +72,68 @@ export async function fetchPublicDeck(id: string): Promise<Deck> {
   return parseFolioJson(await response.text());
 }
 
+function enqueue(work: () => Promise<void>): void {
+  catalogWrite = catalogWrite.then(work, work);
+}
+
+export function whenCatalogQuiet(): Promise<void> {
+  return catalogWrite;
+}
+
+export function syncPublicDeck(deckId: string): void {
+  if (!discoveryConfigured()) {
+    return;
+  }
+  enqueue(async () => {
+    const deck = getExportDeck(deckId);
+    if (!deck || deck.visibility !== 'public') {
+      return;
+    }
+    try {
+      await publishDeck(deck);
+    } catch {
+      // The phone already has the deck. Search lists whatever the catalog stored.
+    }
+  });
+}
+
+export function syncLocalPublicDecks(): void {
+  for (const deck of listDecks()) {
+    if (deck.visibility === 'public') {
+      syncPublicDeck(deck.id);
+    }
+  }
+}
+
+export function syncRemovedDeck(deckId: string): void {
+  if (!discoveryConfigured()) {
+    return;
+  }
+  enqueue(async () => {
+    try {
+      await unpublishDeck(deckId);
+    } catch {
+      // The deck is already gone on the phone.
+    }
+  });
+}
+
 export async function publishDeck(deck: Deck): Promise<void> {
-  if (!discoveryConfigured() || deck.visibility !== 'public') {
+  if (!discoveryConfigured() || deck.visibility !== 'public' || !(await readToken())) {
     return;
   }
   await request('/v1/decks', { method: 'POST', body: toFolioJson(deck) });
 }
 
 export async function unpublishDeck(id: string): Promise<void> {
-  if (!discoveryConfigured()) {
+  if (!discoveryConfigured() || !(await readToken())) {
     return;
   }
   await request(`/v1/decks/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function recordStudy(deckId: string, stats: { reviewed: number; mastered: number }): Promise<void> {
-  if (!discoveryConfigured() || stats.reviewed <= 0) {
+  if (!discoveryConfigured() || stats.reviewed <= 0 || !(await readToken())) {
     return;
   }
   const day = new Date().toISOString().slice(0, 10);

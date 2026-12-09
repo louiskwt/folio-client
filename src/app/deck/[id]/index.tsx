@@ -5,7 +5,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from '
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
-import { deckStats, discoveryConfigured, type DeckStats } from '@/api/discovery';
+import { deckStats, discoveryConfigured, syncPublicDeck, syncRemovedDeck, type DeckStats } from '@/api/discovery';
 import { recipeIsPracticable } from '@/domain';
 import {
   addDeckField,
@@ -47,6 +47,9 @@ export default function DeckScreen() {
       setDetail(next);
       setTitle(next?.title ?? '');
       setLoaded(true);
+      if (next?.visibility === 'public') {
+        syncPublicDeck(id);
+      }
     }, [id]),
   );
 
@@ -173,6 +176,7 @@ export default function DeckScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
+          syncRemovedDeck(id);
           deleteDeck(id);
           router.back();
         },
