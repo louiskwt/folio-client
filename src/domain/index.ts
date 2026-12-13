@@ -55,11 +55,21 @@ export {
 } from './schedule';
 export { activityGrid, ACTIVITY_DAYS, masteryCounts } from './activity';
 export { COVER_INK, COVER_PAPER, coverTitleColor, titleColorFromRgba } from './tone';
+export {
+  DEFAULT_STUDY_HOUR_MINUTES,
+  dueTileLabel,
+  formatStudyHour,
+  parseDueKind,
+  reminderCopy,
+  routeDueNotification,
+  shiftStudyHour,
+} from './reminders';
 export { DEFAULT_FIELDS, DEFAULT_RECIPE } from './types';
 export type { Scaffold } from './ladder';
 export type { CardFace, FaceContent } from './faces';
 export type { BooleanChallenge } from './boolean';
 export type { ActivityCell, MasteryCounts } from './activity';
+export type { DueDeck, DueKind, DueRoute, DueSnapshot } from './reminders';
 export type { GradeName, ScheduleExplanation, SessionKind } from './schedule';
 export type {
   Attempt,

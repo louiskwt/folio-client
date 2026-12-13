@@ -56,6 +56,8 @@ export type DeckSummary = {
   visibility: Visibility;
   parentTitle: string | null;
   updatedAt: number;
+  practiceWaiting: number;
+  reviewWaiting: number;
 };
 
 export type DeckDetail = {
@@ -291,7 +293,7 @@ function applyFields(
   return { ok: true };
 }
 
-export function listDecks(): DeckSummary[] {
+export function listDecks(now = Date.now()): DeckSummary[] {
   return getDatabase()
     .getAllSync<{
       id: string;
@@ -302,12 +304,27 @@ export function listDecks(): DeckSummary[] {
       parent_title: string | null;
       updated_at: number;
       card_count: number;
+      practice_waiting: number | null;
+      review_waiting: number | null;
     }>(
-      `SELECT d.id, d.title, d.visibility, d.cover_uri, d.cover_tone, d.parent_title, d.updated_at, COUNT(c.id) AS card_count
+      `SELECT d.id, d.title, d.visibility, d.cover_uri, d.cover_tone, d.parent_title, d.updated_at,
+              COUNT(c.id) AS card_count,
+              COALESCE(w.practice, 0) AS practice_waiting,
+              COALESCE(w.review, 0) AS review_waiting
        FROM decks d
        LEFT JOIN cards c ON c.deck_id = d.id
+       LEFT JOIN (
+         SELECT deck_id,
+                SUM(CASE WHEN state IN (0, 1, 3) AND due <= ? THEN 1 ELSE 0 END) AS practice,
+                SUM(CASE WHEN state = 2 AND due <= ? THEN 1 ELSE 0 END) AS review
+         FROM recall_targets
+         WHERE suspended = 0
+         GROUP BY deck_id
+       ) w ON w.deck_id = d.id
        GROUP BY d.id
        ORDER BY d.updated_at DESC`,
+      now,
+      now,
     )
     .map((row) => ({
       id: row.id,
@@ -318,6 +335,8 @@ export function listDecks(): DeckSummary[] {
       visibility: asVisibility(row.visibility),
       parentTitle: row.parent_title,
       updatedAt: row.updated_at,
+      practiceWaiting: row.practice_waiting ?? 0,
+      reviewWaiting: row.review_waiting ?? 0,
     }));
 }
 

@@ -1,18 +1,37 @@
-// Settings: catalog account, local profile (name + avatar), seed remix entry.
+// Settings: catalog account, reminders, local profile (name + avatar), seed remix entry.
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loadAccount, loginAccount, logoutAccount, registerAccount, type Account } from '@/api/account';
 import { discoveryConfigured } from '@/api/discovery';
+import {
+  fetchVapidPublicKey,
+  putReminderSnapshot,
+  registerPushSubscription,
+  unregisterPushSubscription,
+} from '@/api/push';
 import { persistAvatarImage } from '@/db/avatar';
-import { getProfile, updateProfileAvatar, updateProfileName, type Profile } from '@/db/profile';
+import { loadDueSnapshot } from '@/db/memory';
+import {
+  getProfile,
+  getReminderPrefs,
+  setReminderPrefs,
+  updateProfileAvatar,
+  updateProfileName,
+  type Profile,
+  type ReminderPrefs,
+} from '@/db/profile';
+import { formatStudyHour, shiftStudyHour } from '@/domain';
 import { Button } from '@/ui/button';
+import { InstallFolio } from '@/ui/install-folio';
 import { useAppStyles, usePalette } from '@/ui/theme';
+import { isIosWeb, isStandaloneDisplay } from '@/web/pwa';
+import { notificationPermission, subscribeWebPush, unsubscribeWebPush } from '@/web/push';
 
 function initialFor(name: string): string {
   const trimmed = name.trim();
@@ -33,11 +52,17 @@ export default function SettingsScreen() {
   const [inviteCode, setInviteCode] = useState('');
   const [accountError, setAccountError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reminders, setReminders] = useState<ReminderPrefs>(() => getReminderPrefs());
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  const web = Platform.OS === 'web';
+  const installed = web && isStandaloneDisplay();
+  const iosWeb = web && isIosWeb();
 
   const refresh = useCallback(() => {
     const next = getProfile();
     setProfile(next);
     setNameDraft(next.name);
+    setReminders(getReminderPrefs());
     loadAccount()
       .then(setAccount)
       .catch(() => setAccount(null));
@@ -128,13 +153,86 @@ export default function SettingsScreen() {
   const onLogout = useCallback(() => {
     setBusy(true);
     setAccountError(null);
-    logoutAccount()
-      .then(() => setAccount(null))
+    void (async () => {
+      if (web) {
+        const endpoint = await unsubscribeWebPush().catch(() => null);
+        if (endpoint) {
+          await unregisterPushSubscription(endpoint);
+        }
+      }
+      setReminders(setReminderPrefs({ ...getReminderPrefs(), enabled: false }));
+      await logoutAccount();
+      setAccount(null);
+    })()
       .catch((error: unknown) => {
         setAccountError(error instanceof Error ? error.message : 'Could not sign out.');
       })
       .finally(() => setBusy(false));
-  }, []);
+  }, [web]);
+
+  const shiftHour = useCallback(
+    (delta: number) => {
+      const next = setReminderPrefs({
+        ...reminders,
+        studyHourMinutes: shiftStudyHour(reminders.studyHourMinutes, delta),
+      });
+      setReminders(next);
+      if (next.enabled) {
+        void putReminderSnapshot(loadDueSnapshot(), next.studyHourMinutes).catch(() => undefined);
+      }
+    },
+    [reminders],
+  );
+
+  const onToggleReminders = useCallback(
+    (enabled: boolean) => {
+      if (!web) {
+        return;
+      }
+      setReminderError(null);
+      if (!enabled) {
+        setBusy(true);
+        void (async () => {
+          const endpoint = await unsubscribeWebPush().catch(() => null);
+          if (endpoint) {
+            await unregisterPushSubscription(endpoint);
+          }
+          setReminders(setReminderPrefs({ ...getReminderPrefs(), enabled: false }));
+        })()
+          .catch((error: unknown) => {
+            setReminderError(error instanceof Error ? error.message : 'Could not turn reminders off.');
+          })
+          .finally(() => setBusy(false));
+        return;
+      }
+      if (!account) {
+        setReminderError('Sign in to get a reminder when Practice or Review is ready.');
+        return;
+      }
+      if (iosWeb && !installed) {
+        setReminderError('Add Folio to the Home Screen first. Reminders only work from that icon.');
+        return;
+      }
+      setBusy(true);
+      void (async () => {
+        const vapid = await fetchVapidPublicKey();
+        if (!vapid) {
+          throw new Error('Reminders are not available on this server.');
+        }
+        const keys = await subscribeWebPush(vapid);
+        await registerPushSubscription(keys);
+        const next = setReminderPrefs({ ...getReminderPrefs(), enabled: true });
+        setReminders(next);
+        await putReminderSnapshot(loadDueSnapshot(), next.studyHourMinutes);
+      })()
+        .catch((error: unknown) => {
+          setReminderError(error instanceof Error ? error.message : 'Could not turn reminders on.');
+          setReminders(setReminderPrefs({ ...getReminderPrefs(), enabled: false }));
+        })
+        .finally(() => setBusy(false));
+    },
+    [account, installed, iosWeb, web],
+  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -233,6 +331,58 @@ export default function SettingsScreen() {
           </>
         )}
         {accountError ? <Text style={styles.error}>{accountError}</Text> : null}
+        <Text style={styles.label}>Reminders</Text>
+        {web ? (
+          <>
+            <View style={styles.reminderSwitchRow}>
+              <Text style={styles.body}>When Practice or Review is ready</Text>
+              <Switch
+                accessibilityLabel="Reminders"
+                disabled={busy}
+                onValueChange={onToggleReminders}
+                thumbColor={reminders.enabled ? palette.switchThumbOn : undefined}
+                trackColor={{ false: palette.switchOff, true: palette.switchOn }}
+                value={reminders.enabled}
+              />
+            </View>
+            <Text style={styles.meta}>
+              {iosWeb && !installed
+                ? 'On iPhone, add Folio to the Home Screen, then open it from there before turning this on.'
+                : reminders.enabled
+                  ? `One quiet ping at ${formatStudyHour(reminders.studyHourMinutes)}, and at most one Review ping later that day.`
+                  : 'Off until you allow it. Study stays on this device either way.'}
+            </Text>
+            {notificationPermission() === 'denied' ? (
+              <Text style={styles.error}>This browser blocked notifications. Allow them in system settings.</Text>
+            ) : null}
+            <Text style={styles.label}>Study hour</Text>
+            <View style={styles.hourRow}>
+              <Pressable
+                accessibilityLabel="Earlier study hour"
+                accessibilityRole="button"
+                onPress={() => shiftHour(-1)}
+                style={({ pressed }) => [styles.hourStep, pressed ? styles.hourStepPressed : undefined]}
+              >
+                <Text style={styles.hourStepText}>−</Text>
+              </Pressable>
+              <Text style={styles.hourValue}>{formatStudyHour(reminders.studyHourMinutes)}</Text>
+              <Pressable
+                accessibilityLabel="Later study hour"
+                accessibilityRole="button"
+                onPress={() => shiftHour(1)}
+                style={({ pressed }) => [styles.hourStep, pressed ? styles.hourStepPressed : undefined]}
+              >
+                <Text style={styles.hourStepText}>+</Text>
+              </Pressable>
+            </View>
+            {iosWeb && !installed ? <InstallFolio styles={styles} ios /> : null}
+            {reminderError ? <Text style={styles.error}>{reminderError}</Text> : null}
+          </>
+        ) : (
+          <Text style={styles.meta}>
+            Reminders ship with the Folio web app. Studying on this phone stays on the device.
+          </Text>
+        )}
         <Text style={styles.label}>Profile</Text>
         <View style={styles.settingsProfileRow}>
           <Pressable
@@ -265,14 +415,14 @@ export default function SettingsScreen() {
           autoCapitalize="words"
         />
         <Text style={styles.body}>
-          Folio keeps decks on this phone. Studying and export do not use the network. Appearance follows the system
-          light or dark setting.
+          Folio keeps decks on this device. Studying and export do not use the network. Reminders need an account and,
+          on iPhone, the Home Screen app. Appearance follows the system light or dark setting.
         </Text>
         <Text style={styles.meta}>
           {discoveryConfigured()
             ? account
-              ? 'This account can publish and search public decks. Studying and export stay on this phone.'
-              : 'Sign in to publish and search public decks. Studying and export stay on this phone.'
+              ? 'This account can publish, search public decks, and receive reminders. Studying and export stay on this device.'
+              : 'Sign in to publish, search public decks, and turn on reminders. Studying and export stay on this device.'
             : 'Public discovery is coming; marking a deck public still stores it only locally.'}
         </Text>
         <Button label="Remix a seed" onPress={openSeeds} styles={styles} />

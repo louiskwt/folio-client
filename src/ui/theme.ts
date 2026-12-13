@@ -238,6 +238,10 @@ function createStyles(colors: Palette) {
       paddingBottom: space.lg,
       paddingHorizontal: space.xl,
     },
+    homeCaughtUp: {
+      paddingBottom: space.md,
+      paddingHorizontal: space.xl,
+    },
     homeAvatar: {
       alignItems: 'center',
       backgroundColor: colors.surface,
@@ -1331,6 +1335,71 @@ function createStyles(colors: Palette) {
       ...label,
       color: colors.secondary,
       fontSize: 12,
+    },
+    installPanel: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      gap: space.md,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.xl,
+    },
+    installMark: {
+      height: 36,
+      width: 36,
+    },
+    installTitle: {
+      fontFamily: fonts.semibold,
+      color: colors.text,
+      fontSize: 18,
+      letterSpacing: -0.3,
+      textAlign: 'center',
+    },
+    installBody: {
+      ...text,
+      color: colors.secondary,
+      fontSize: 15,
+      lineHeight: 22,
+      textAlign: 'center',
+    },
+    hourRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      gap: space.md,
+    },
+    hourValue: {
+      fontFamily: fonts.bold,
+      color: colors.text,
+      flex: 1,
+      fontSize: 28,
+      letterSpacing: -0.6,
+      textAlign: 'center',
+    },
+    hourStep: {
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      height: 44,
+      justifyContent: 'center',
+      width: 44,
+    },
+    hourStepPressed: {
+      backgroundColor: colors.surfacePressed,
+    },
+    hourStepText: {
+      fontFamily: fonts.semibold,
+      color: colors.text,
+      fontSize: 22,
+    },
+    reminderSwitchRow: {
+      alignItems: 'center',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: space.md,
     },
   });
 }

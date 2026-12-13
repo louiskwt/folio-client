@@ -11,11 +11,13 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { syncDueSnapshot } from '@/api/push';
 import { prepareDatabase } from '@/db/client';
 import { fonts, useStackScreenOptions } from '@/ui/theme';
+import { registerPushWorker } from '@/web/pwa';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +46,22 @@ export default function RootLayout() {
       cancelled = true;
     };
   }, [fontsReady]);
+
+  useEffect(() => {
+    if (!databaseReady) {
+      return;
+    }
+    if (Platform.OS === 'web') {
+      void registerPushWorker();
+    }
+    void syncDueSnapshot();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void syncDueSnapshot();
+      }
+    });
+    return () => sub.remove();
+  }, [databaseReady]);
 
   if (!fontsReady || !databaseReady) return null;
 

@@ -12,6 +12,7 @@ export type DeckTileModel = {
   cardCount: number;
   coverUri: string | null;
   coverTone?: CoverTone | null;
+  dueLabel?: string | null;
 };
 
 type DeckTileProps = {
@@ -59,7 +60,7 @@ export const DeckTile = memo(function DeckTile({
     }
   }, [item.coverUri]);
 
-  const meta = countLabel(item.cardCount);
+  const meta = item.dueLabel ? `${countLabel(item.cardCount)} · ${item.dueLabel}` : countLabel(item.cardCount);
   const titleColor = coverTitleColor(item.coverTone);
   const sizeStyle = height != null ? { height, width: '100%' as const } : { aspectRatio: tileAspect, width: '100%' as const };
 
