@@ -1,19 +1,16 @@
-// Private library: 2-column masonry of portrait deck tiles. Header is Folio + add only.
+// Private library: due-led masonry of typed deck plates. Header is Folio + settings + add.
 
 import { FlashList } from '@shopify/flash-list';
-import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Platform, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { syncCoverTones } from '@/db/cover';
 import { listDecks, type DeckSummary } from '@/db/decks';
 import { listDueDecks } from '@/db/memory';
-import { getProfile, type Profile } from '@/db/profile';
 import { dueTileLabel, parseDueKind, routeDueNotification } from '@/domain';
-import { Button } from '@/ui/button';
 import { DeckTile, tileHeightFor } from '@/ui/deck-tile';
-import { HomeProfile } from '@/ui/home-profile';
 import { IconButton } from '@/ui/icon-button';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
 import { listenForDueMessage } from '@/web/pwa';
@@ -22,6 +19,16 @@ const folioMark = require('../../../assets/images/folio-mark.png');
 
 function keyExtractor(item: DeckSummary) {
   return item.id;
+}
+
+function columnsFor(width: number) {
+  if (width >= 1040) return 4;
+  if (width >= 720) return 3;
+  return 2;
+}
+
+function isDue(item: DeckSummary) {
+  return item.practiceWaiting > 0 || item.reviewWaiting > 0;
 }
 
 const HomeTile = memo(function HomeTile({
@@ -35,6 +42,7 @@ const HomeTile = memo(function HomeTile({
   columnWidth: number;
   onPress: (id: string) => void;
 }) {
+  const due = isDue(item);
   return (
     <View style={{ padding: 6 }}>
       <DeckTile
@@ -44,8 +52,9 @@ const HomeTile = memo(function HomeTile({
         }}
         styles={styles}
         onPress={onPress}
-        height={tileHeightFor(item.id, columnWidth)}
+        height={tileHeightFor(item.id, columnWidth, due)}
         showMetaOnCover
+        lead={due}
       />
     </View>
   );
@@ -56,7 +65,6 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { due: dueParam } = useLocalSearchParams<{ due?: string }>();
   const [decks, setDecks] = useState<DeckSummary[]>([]);
-  const [profile, setProfile] = useState<Profile>(() => getProfile());
   const [listWidth, setListWidth] = useState(0);
   const [caughtUp, setCaughtUp] = useState(false);
 
@@ -100,7 +108,6 @@ export default function HomeScreen() {
     useCallback(() => {
       const next = listDecks();
       setDecks(next);
-      setProfile(getProfile());
       let cancelled = false;
       void syncCoverTones(next).then((changed) => {
         if (!cancelled && changed) {
@@ -113,6 +120,16 @@ export default function HomeScreen() {
     }, []),
   );
 
+  const ordered = useMemo(() => {
+    const due: DeckSummary[] = [];
+    const rest: DeckSummary[] = [];
+    for (const deck of decks) {
+      if (isDue(deck)) due.push(deck);
+      else rest.push(deck);
+    }
+    return due.concat(rest);
+  }, [decks]);
+
   const openDeck = useCallback((deckId: string) => {
     router.push({ pathname: '/deck/[id]', params: { id: deckId } });
   }, []);
@@ -121,7 +138,8 @@ export default function HomeScreen() {
     router.push('/deck/new');
   }, []);
 
-  const columnWidth = listWidth > 0 ? (listWidth - 24) / 2 : 160;
+  const numColumns = columnsFor(listWidth);
+  const columnWidth = listWidth > 0 ? (listWidth - 24) / numColumns : 160;
 
   const renderItem = useCallback(
     ({ item }: { item: DeckSummary }) => (
@@ -132,50 +150,74 @@ export default function HomeScreen() {
 
   const empty = useMemo(
     () => (
-      <View style={styles.emptyCenter}>
-        <Text style={styles.emptyTitle}>No decks yet</Text>
-        <Button label="New deck" kind="primary" onPress={openSetup} styles={styles} />
+      <View style={{ flexDirection: 'row', paddingHorizontal: 6, paddingTop: 6 }}>
+        <View style={{ flex: 1, padding: 6 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New deck"
+            onPress={openSetup}
+            style={[styles.tile, { height: tileHeightFor('new', columnWidth, true) }]}
+          >
+            <View style={[styles.tileTitleOnly, { aspectRatio: undefined, flex: 1 }]}>
+              <Text style={styles.tileTitle}>New deck</Text>
+              <Text style={styles.tileMeta}>Start a private shelf</Text>
+            </View>
+          </Pressable>
+        </View>
+        <View style={{ flex: 1, padding: 6 }}>
+          <View style={[styles.tileGhost, { height: tileHeightFor('ghost', columnWidth) }]} />
+        </View>
       </View>
     ),
-    [openSetup, styles],
+    [columnWidth, openSetup, styles],
   );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.homeHeader}>
-        <View style={styles.brandRow} accessibilityRole="header">
-          <Image source={folioMark} style={styles.brandMark} accessibilityIgnoresInvertColors />
-          <Text style={styles.brandTitle}>Folio</Text>
+      <View
+        style={styles.pageShell}
+        onLayout={(event) => {
+          const width = event.nativeEvent.layout.width;
+          if (width !== listWidth) setListWidth(width);
+        }}
+      >
+        <View style={styles.homeHeader}>
+          <View style={styles.brandRow} accessibilityRole="header">
+            <Image source={folioMark} style={styles.brandMark} accessibilityIgnoresInvertColors />
+            <Text style={styles.brandTitle}>Folio</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <IconButton
+              accessibilityLabel="Settings"
+              symbol="gearshape"
+              fallback="⚙"
+              onPress={() => router.push('/settings')}
+              styles={styles}
+            />
+            <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
+          </View>
         </View>
-        <IconButton accessibilityLabel="New deck" symbol="plus" fallback="+" onPress={openSetup} styles={styles} />
+        {caughtUp ? <Text style={[styles.meta, styles.homeCaughtUp]}>You're caught up.</Text> : null}
+        {ordered.length === 0 ? (
+          empty
+        ) : (
+          <FlashList
+            key={numColumns}
+            data={ordered}
+            renderItem={renderItem}
+            keyExtractor={keyExtractor}
+            masonry
+            numColumns={numColumns}
+            optimizeItemArrangement
+            onLayout={(event) => {
+              const width = event.nativeEvent.layout.width;
+              if (width !== listWidth) setListWidth(width);
+            }}
+            contentContainerStyle={styles.masonryContent}
+            keyboardShouldPersistTaps="handled"
+          />
+        )}
       </View>
-      <HomeProfile
-        profile={profile}
-        deckCount={decks.length}
-        styles={styles}
-        onPress={() => router.push('/profile' as Href)}
-      />
-      {caughtUp ? (
-        <Text style={[styles.meta, styles.homeCaughtUp]}>You're caught up.</Text>
-      ) : null}
-      {decks.length === 0 ? (
-        empty
-      ) : (
-        <FlashList
-          data={decks}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          masonry
-          numColumns={2}
-          optimizeItemArrangement
-          onLayout={(event) => {
-            const width = event.nativeEvent.layout.width;
-            if (width !== listWidth) setListWidth(width);
-          }}
-          contentContainerStyle={styles.masonryContent}
-          keyboardShouldPersistTaps="handled"
-        />
-      )}
     </View>
   );
 }

@@ -2,10 +2,9 @@
 
 import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 
-import { deckStats, discoveryConfigured, syncPublicDeck, syncRemovedDeck, type DeckStats } from '@/api/discovery';
 import { recipeIsPracticable } from '@/domain';
 import {
   addDeckField,
@@ -35,7 +34,6 @@ export default function DeckScreen() {
   const [fieldName, setFieldName] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [stats, setStats] = useState<DeckStats | null>(null);
 
   const reload = useCallback(() => {
     setDetail(getDeckDetail(id));
@@ -47,29 +45,8 @@ export default function DeckScreen() {
       setDetail(next);
       setTitle(next?.title ?? '');
       setLoaded(true);
-      if (next?.visibility === 'public') {
-        syncPublicDeck(id);
-      }
     }, [id]),
   );
-
-  useEffect(() => {
-    if (!detail || detail.visibility !== 'public' || !discoveryConfigured()) {
-      setStats(null);
-      return;
-    }
-    let cancelled = false;
-    deckStats(id)
-      .then((next) => {
-        if (!cancelled) setStats(next);
-      })
-      .catch(() => {
-        if (!cancelled) setStats(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [detail, id]);
 
   const openCard = useCallback(
     (cardId: string) => {
@@ -176,7 +153,6 @@ export default function DeckScreen() {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          syncRemovedDeck(id);
           deleteDeck(id);
           router.back();
         },
@@ -199,13 +175,6 @@ export default function DeckScreen() {
         {detail.parentTitle ? (
           <Text style={styles.meta}>Remix of {detail.parentTitle}. Edits stay on this copy.</Text>
         ) : null}
-        <Text style={styles.meta}>
-          {detail.visibility === 'public'
-            ? stats
-              ? `Public · ${stats.learners} studied · ${stats.mastered} mastered`
-              : 'Public · on this phone'
-            : 'Private'}
-        </Text>
         <Text style={styles.label}>Title</Text>
         <TextInput
           value={title}
@@ -257,7 +226,9 @@ export default function DeckScreen() {
           <Button label="Add card" onPress={addCard} styles={styles} />
         </View>
         <Text style={styles.label}>Cards</Text>
-        <CardStack deckId={detail.id} cards={detail.cards} onOpen={openCard} />
+        <View style={styles.stackColumn}>
+          <CardStack deckId={detail.id} cards={detail.cards} onOpen={openCard} />
+        </View>
       </View>
     );
   }, [
@@ -282,7 +253,6 @@ export default function DeckScreen() {
     palette.switchThumbOn,
     saveTitle,
     styles,
-    stats,
     title,
     toggleSides,
   ]);
@@ -315,7 +285,7 @@ export default function DeckScreen() {
       <Stack.Screen options={{ title: detail.title || 'Deck' }} />
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, styles.pageShell, { alignSelf: 'center' }]}
         keyboardShouldPersistTaps="handled"
       >
         {header}

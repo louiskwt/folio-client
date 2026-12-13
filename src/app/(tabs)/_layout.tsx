@@ -1,8 +1,7 @@
-// Floating Home / Search / Settings pill. Default tab chrome is hidden.
+// Home and Settings. Chrome is the Home header, not a tab bar.
 
 import { Tabs } from 'expo-router';
 
-import { FloatingTabBar } from '@/ui/floating-tab-bar';
 import { useStackScreenOptions } from '@/ui/theme';
 
 export default function TabsLayout() {
@@ -10,14 +9,13 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={() => null}
       screenOptions={{
         ...screenOptions,
         headerShown: false,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="search" options={{ title: 'Search' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );

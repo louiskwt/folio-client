@@ -2,7 +2,7 @@
 
 Folio is a study app. A **deck** is a private set of cards on this device. Each deck names its fields, chooses which field is the prompt and which is the answer, and can be practiced or exported. Studying and export stay on the device. The launch vehicle is an installable PWA; iOS native is follow-on.
 
-The private library stays on the device. The catalog and reminder API is SynapseCore, and the app calls it only when `EXPO_PUBLIC_FOLIO_API` is set. Sign in from Settings to search, publish, and turn on reminders. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
+The private library stays on the device. This experiment has no public catalog, accounts, or reminders. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
 
 ## Run
 
@@ -36,10 +36,9 @@ Screens load and save through `src/db/decks.ts`. That module calls `src/domain` 
 | A new export format, or the shape of an existing one | `src/domain/export.ts` (`buildExport`) | The `FORMATS` list in `src/app/deck/[id]/export.tsx`. Mime type and UTI ride along on `BuiltExport` |
 | How the file is handed to the OS | `src/export/share.ts` | Contents are already a string by the time this runs |
 | What is stored, or a new query | `src/db/client.ts` for the table, `src/db/decks.ts` for the read and write | `src/domain/types.ts` when the in-memory `Deck` shape changes |
-| Reminder copy or tap routing | `src/domain/reminders.ts` | Settings, Home `?due=`, and the SynapseCore cron in `jobs/due_reminders.py` |
-| Web Push subscribe / snapshot upload | `src/api/push.ts` | `src/web/push.ts` and Settings |
+| Reminder copy or tap routing | `src/domain/reminders.ts` | Home `?due=` (push is deferred) |
 | A new screen | a file under `src/app` | the `Stack.Screen` in the layout that owns that route |
-| Another bundled list | a `SeedList` beside `src/seeds/hkdse-writing.ts` | a button on `src/app/seeds.tsx`. `remixSeed` already accepts any seed |
+| Another bundled list | a `SeedList` beside `src/seeds/hkdse-writing.ts` | New deck → Remix HKDSE, or `/seeds`. `remixSeed` already accepts any seed |
 | Color, type, spacing | `src/ui/theme.ts` | screens call `useAppStyles()` and pass the result into `Button` |
 
 `@/` is `src/` (`tsconfig.json` paths).
@@ -62,7 +61,8 @@ File paths under `src/app` are the routes. The root stack is `src/app/_layout.ts
 
 | Route | File | What it does |
 | --- | --- | --- |
-| `/` | `src/app/index.tsx` | Library. Lists decks, creates a blank one, opens Seeds |
+| `/` | `src/app/(tabs)/index.tsx` | Private library. Due-led masonry of deck tiles |
+| `/settings` | `src/app/(tabs)/settings.tsx` | Local name, avatar, PWA install |
 | `/seeds` | `src/app/seeds.tsx` | Shows the bundled list. Remix copies it and replaces this screen with the new deck |
 | `/deck/[id]` | `src/app/deck/[id]/index.tsx` | Title, fields, recipe summary, review-misses switch, card previews, delete |
 | `/deck/[id]/recipe` | `recipe.tsx` | Mode, prompt field, answer field. Each tap is saved immediately |

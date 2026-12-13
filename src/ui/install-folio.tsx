@@ -20,8 +20,8 @@ export const InstallFolio = memo(function InstallFolio({ styles, ios }: InstallF
       <Text style={styles.installTitle}>Keep Folio on the Home Screen</Text>
       <Text style={styles.installBody}>
         {ios
-          ? 'Share, then Add to Home Screen. Open Folio from there so Review can reach you when it is due.'
-          : 'Install Folio from the browser menu. Reminders only arrive after it lives on the Home Screen.'}
+          ? 'Share, then Add to Home Screen. Open Folio from that icon so it feels like an app.'
+          : 'Install Folio from the browser menu so it lives on this device like an app.'}
       </Text>
     </View>
   );
