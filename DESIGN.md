@@ -4,7 +4,7 @@ Derived from shipped UI after the library revamp (comps in `design-references/pl
 
 ## Mode
 
-**Operate** — task UI for private study decks on phone.
+**Operate** — task UI for private study decks on an installed PWA (phone Home Screen). Native iOS is follow-on.
 
 ## Brand mark
 

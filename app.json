@@ -20,8 +20,14 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro",
+      "name": "Folio",
+      "shortName": "Folio",
+      "themeColor": "#000000",
+      "backgroundColor": "#000000",
+      "description": "Private study decks, with a quiet reminder when Practice or Review is ready."
     },
     "plugins": [
       [

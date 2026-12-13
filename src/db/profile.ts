@@ -1,5 +1,7 @@
 // Single-row local profile for Home strip + Settings. Streak stays placeholder until practice days land.
 
+import { DEFAULT_STUDY_HOUR_MINUTES } from '@/domain';
+
 import { getDatabase } from './client';
 
 export type Profile = {
@@ -44,6 +46,34 @@ export function updateProfileAvatar(avatarUri: string | null): Profile {
   ensureProfileRow(db);
   db.runSync('UPDATE profile SET avatar_uri = ? WHERE id = 1', avatarUri);
   return getProfile();
+}
+
+export type ReminderPrefs = {
+  studyHourMinutes: number;
+  enabled: boolean;
+};
+
+export function getReminderPrefs(): ReminderPrefs {
+  const row = getDatabase().getFirstSync<{
+    study_hour_minutes: number | null;
+    reminders_enabled: number | null;
+  }>('SELECT study_hour_minutes, reminders_enabled FROM profile WHERE id = 1');
+  return {
+    studyHourMinutes: row?.study_hour_minutes ?? DEFAULT_STUDY_HOUR_MINUTES,
+    enabled: (row?.reminders_enabled ?? 0) === 1,
+  };
+}
+
+export function setReminderPrefs(next: ReminderPrefs): ReminderPrefs {
+  const db = getDatabase();
+  ensureProfileRow(db);
+  const minutes = ((Math.floor(next.studyHourMinutes) % 1440) + 1440) % 1440;
+  db.runSync(
+    'UPDATE profile SET study_hour_minutes = ?, reminders_enabled = ? WHERE id = 1',
+    minutes,
+    next.enabled ? 1 : 0,
+  );
+  return getReminderPrefs();
 }
 
 function ensureProfileRow(db: ReturnType<typeof getDatabase>) {

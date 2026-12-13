@@ -1,8 +1,8 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 //
-// user_version starts at 0. A new file is created at version 7 (recall targets, tags, reflections, cover tone).
-// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap; 6→7 launch schedule.
+// user_version starts at 0. A new file is created at version 8 (recall targets plus reminder prefs).
+// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap; 6→7 launch schedule; 7→8 reminder prefs.
 // Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
@@ -116,7 +116,9 @@ CREATE TABLE IF NOT EXISTS profile (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   name TEXT NOT NULL,
   avatar_uri TEXT,
-  streak_days INTEGER
+  streak_days INTEGER,
+  study_hour_minutes INTEGER NOT NULL DEFAULT 480,
+  reminders_enabled INTEGER NOT NULL DEFAULT 0
 );
 `;
 
@@ -166,7 +168,7 @@ function migrate(db: SQLiteDatabase) {
     db.execSync(
       `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
     );
-    db.execSync('PRAGMA user_version = 7;');
+    db.execSync('PRAGMA user_version = 8;');
     return;
   }
   if (version < 2) {
@@ -203,6 +205,11 @@ CREATE TABLE IF NOT EXISTS profile (
   if (version < 7) {
     migrateLaunch(db);
     db.execSync('PRAGMA user_version = 7;');
+  }
+  if (version < 8) {
+    db.execSync('ALTER TABLE profile ADD COLUMN study_hour_minutes INTEGER NOT NULL DEFAULT 480;');
+    db.execSync('ALTER TABLE profile ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 0;');
+    db.execSync('PRAGMA user_version = 8;');
   }
 }
 

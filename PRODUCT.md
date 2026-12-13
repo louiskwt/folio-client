@@ -4,7 +4,7 @@
 
 ## Platform
 
-ios
+web (PWA). iOS native / App Store is a follow-on launch, not this one.
 
 ## Users
 
@@ -12,7 +12,7 @@ Primary: a learner who keeps study decks on their phone and returns often to ope
 
 ## Product Purpose
 
-Folio is an offline-first study app. A **deck** is a set of cards with named fields, a practice recipe (prompt/answer/mode), and optional export. Studying and export stay on the device today. Success is: find the right deck fast, add or edit cards without friction, practice with a clear prompt/answer loop, and (soon) choose whether a deck can be discovered by others.
+Folio is an offline-first study app. A **deck** is a set of cards with named fields, a practice recipe (prompt/answer/mode), and optional export. Studying and export stay on the device. A quiet Web Push reminder can say when Practice or Review is ready; that path needs HTTPS, a signed-in account, and (on iPhone) Folio added to the Home Screen. Success is: find the right deck fast, add or edit cards without friction, practice with a clear prompt/answer loop, and return when the schedule says it is time.
 
 ## Positioning
 
@@ -31,7 +31,8 @@ Confirmed today:
 
 - Private decks stay on the device. A deck can be marked public. It is published only when `EXPO_PUBLIC_FOLIO_API` is set and the learner is signed in to the SynapseCore dev catalog.
 - Create blank deck or remix a seed; edit title, fields, cards; practice (recall/spelling); export via system share sheet.
-- Study and export do not use the network. Search and publish call the dev catalog only when that API URL is set. With no URL, Search stays on the device.
+- Study and export do not use the network. Search, publish, and reminders call SynapseCore only when `EXPO_PUBLIC_FOLIO_API` is set. With no URL, Search stays on the device and reminders stay off.
+- Reminders upload next-due timestamps and waiting counts only — never cards. One daily ping at a chosen local hour if work is due, plus at most one extra Review ping later that day before 21:00. Caught-up learners get silence. Learning-step minutes do not each get a notification.
 
 Confirmed product direction (UI and planning must assume these are real):
 
@@ -75,7 +76,7 @@ Confirmed practice session direction (UI comps first; algorithm deferred):
 Open / deferred:
 
 - Where cover images are stored and how public decks sync.
-- Public discovery masonry beyond seeds.
+- Native App Store / `expo-notifications`. Discovery masonry beyond the current Search catalog. Cover-image sync.
 - Field types beyond plain text; Heading/Body default names vs recipe-mapped names.
 - Practice mastery / scaffold level storage and sequencing algorithm (comps assume levels 1–3 only).
 

@@ -15,6 +15,8 @@ import {
   reflectionError,
   spanStillPresent,
   type ActivityCell,
+  type DueDeck,
+  type DueSnapshot,
   type GradeName,
   type MasteryCounts,
   type MemoryState,
@@ -474,6 +476,53 @@ export function listSchedule(deckId: string, now = Date.now()): ScheduleLine[] {
     });
   }
   return lines;
+}
+
+export function loadDueSnapshot(now = Date.now()): DueSnapshot {
+  const row = getDatabase().getFirstSync<{
+    next_practice: number | null;
+    next_review: number | null;
+    practice_waiting: number | null;
+    review_waiting: number | null;
+  }>(
+    `SELECT
+       MIN(CASE WHEN state IN (0, 1, 3) THEN due END) AS next_practice,
+       MIN(CASE WHEN state = 2 THEN due END) AS next_review,
+       SUM(CASE WHEN state IN (0, 1, 3) AND due <= ? THEN 1 ELSE 0 END) AS practice_waiting,
+       SUM(CASE WHEN state = 2 AND due <= ? THEN 1 ELSE 0 END) AS review_waiting
+     FROM recall_targets
+     WHERE suspended = 0`,
+    now,
+    now,
+  );
+  return {
+    nextPracticeDue: row?.next_practice ?? null,
+    nextReviewDue: row?.next_review ?? null,
+    practiceWaiting: row?.practice_waiting ?? 0,
+    reviewWaiting: row?.review_waiting ?? 0,
+  };
+}
+
+export function listDueDecks(now = Date.now()): DueDeck[] {
+  return (
+    getDatabase().getAllSync<{ deck_id: string; practice: number | null; review: number | null }>(
+      `SELECT deck_id,
+              SUM(CASE WHEN state IN (0, 1, 3) AND due <= ? THEN 1 ELSE 0 END) AS practice,
+              SUM(CASE WHEN state = 2 AND due <= ? THEN 1 ELSE 0 END) AS review
+       FROM recall_targets
+       WHERE suspended = 0 AND due <= ?
+       GROUP BY deck_id`,
+      now,
+      now,
+      now,
+    ) ?? []
+  )
+    .map((row) => ({
+      id: row.deck_id,
+      practiceWaiting: row.practice ?? 0,
+      reviewWaiting: row.review ?? 0,
+    }))
+    .filter((deck) => deck.practiceWaiting > 0 || deck.reviewWaiting > 0);
 }
 
 export function deleteCardMemory(db: SQLiteDatabase, cardId: string) {

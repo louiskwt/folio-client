@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -40,9 +41,11 @@ import {
   type SessionKind,
 } from '@/domain';
 import { recordStudy } from '@/api/discovery';
+import { syncDueSnapshot } from '@/api/push';
 import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
 import { saveReflection } from '@/db/memory';
 import { Button } from '@/ui/button';
+import { InstallFolio } from '@/ui/install-folio';
 import { FlipCard } from '@/ui/flip-card';
 import { headerCtaItems } from '@/ui/header-cta';
 import {
@@ -62,6 +65,7 @@ import { SessionExampleCloze } from '@/ui/session-example-cloze';
 import { SessionTileBank } from '@/ui/session-tile-bank';
 import { SessionVerdict } from '@/ui/session-verdict';
 import { useAppStyles, usePalette, type AppStyles } from '@/ui/theme';
+import { isIosWeb, isStandaloneDisplay } from '@/web/pwa';
 
 type FeedbackKind = 'idle' | 'right' | 'wrong' | 'note';
 
@@ -130,7 +134,9 @@ export default function SessionScreen() {
       return;
     }
     void recordStudy(id, stats.current).catch(() => undefined);
+    void syncDueSnapshot();
   }, [ended, id]);
+  const offerInstall = ended && Platform.OS === 'web' && !isStandaloneDisplay();
   const item = plan && index < count ? plan.items[index] : undefined;
 
   return (
@@ -192,6 +198,7 @@ export default function SessionScreen() {
             <Pressable accessibilityRole="button" onPress={skipNote}>
               <Text style={styles.meta}>Skip</Text>
             </Pressable>
+            {offerInstall ? <InstallFolio styles={styles} ios={isIosWeb()} /> : null}
           </View>
         </View>
       ) : item ? (
