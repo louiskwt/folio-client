@@ -1,5 +1,6 @@
 // Single connection to folio.db. prepareDatabase() opens it once; the root layout awaits that before hiding the splash.
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
+// Web uses sql.js + IndexedDB (open-database.web.ts). Native uses expo-sqlite.
 //
 // user_version starts at 0. A new file is created at version 8 (recall targets plus reminder prefs).
 // A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap; 6→7 launch schedule; 7→8 reminder prefs.
@@ -7,7 +8,7 @@
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
 
-import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { answerIsPhrase } from '@/domain/ladder';
@@ -15,6 +16,7 @@ import { cardIsMastered, initialMemory } from '@/domain/schedule';
 import type { Rung, Verdict } from '@/domain/types';
 
 import { createId } from './ids';
+import { openFolioDatabase } from './open-database';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS decks (
@@ -139,9 +141,7 @@ CREATE INDEX IF NOT EXISTS attempts_card_created ON attempts (card_id, created_a
 let database: SQLiteDatabase | null = null;
 let opening: Promise<SQLiteDatabase> | null = null;
 
-// The web worker is not ready on the first turn, and openDatabaseSync throws until it is.
-// Screens keep calling getDatabase() synchronously. This opens once, on web through the async
-// API the worker can finish, and later sync reads use that same connection.
+// Screens keep calling getDatabase() synchronously after the root layout awaits prepareDatabase().
 export function prepareDatabase(): Promise<SQLiteDatabase> {
   if (database) return Promise.resolve(database);
   if (!opening) {
@@ -153,7 +153,7 @@ export function prepareDatabase(): Promise<SQLiteDatabase> {
 }
 
 async function openAndMigrate(): Promise<SQLiteDatabase> {
-  const db = Platform.OS === 'web' ? await openDatabaseAsync('folio.db') : openDatabaseSync('folio.db');
+  const db = (await openFolioDatabase()) as SQLiteDatabase;
   migrate(db);
   database = db;
   return db;
@@ -344,6 +344,9 @@ function migratePhraseRungs(db: SQLiteDatabase) {
 
 export function getDatabase(): SQLiteDatabase {
   if (!database) {
+    if (Platform.OS === 'web') {
+      throw new Error('Folio database is not ready');
+    }
     database = openDatabaseSync('folio.db');
     migrate(database);
   }
