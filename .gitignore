@@ -42,6 +42,10 @@ example
 /ios
 /android
 
+# Local dictionaries used only when regenerating EDB seeds
+data/edb/wordnet/
+data/edb/cedict.txt
+
 # AI related folders
 .langchain/
 .deepseek/

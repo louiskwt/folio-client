@@ -2,7 +2,7 @@
 
 Folio is a study app. A **deck** is a private set of cards on this device. Each deck names its fields, chooses which field is the prompt and which is the answer, and can be practiced or exported. Studying and export stay on the device. The launch vehicle is an installable PWA; iOS native is follow-on.
 
-The private library stays on the device. This experiment has no public catalog, accounts, or reminders. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
+The private library stays on the device. Theme vocabulary ships as public decks that every install can open. This experiment has no remote catalog, accounts, or reminders. `src/app` is the screens, `src/db` is SQLite, `src/domain` is the rules the tests cover.
 
 ## Run
 
@@ -38,7 +38,7 @@ Screens load and save through `src/db/decks.ts`. That module calls `src/domain` 
 | What is stored, or a new query | `src/db/client.ts` for the table, `src/db/decks.ts` for the read and write | `src/domain/types.ts` when the in-memory `Deck` shape changes |
 | Reminder copy or tap routing | `src/domain/reminders.ts` | Home `?due=` (push is deferred) |
 | A new screen | a file under `src/app` | the `Stack.Screen` in the layout that owns that route |
-| Another bundled list | a `SeedList` beside `src/seeds/hkdse-writing.ts` | New deck → Remix HKDSE, or `/seeds`. `remixSeed` already accepts any seed |
+| Another bundled list | a `SeedList` beside `src/seeds/hkdse-writing.ts` | HKDSE writing stays on `/seeds`. Theme decks are public at `/public`. `remixSeed` already accepts any seed |
 | Color, type, spacing | `src/ui/theme.ts` | screens call `useAppStyles()` and pass the result into `Button` |
 
 `@/` is `src/` (`tsconfig.json` paths).
@@ -61,9 +61,11 @@ File paths under `src/app` are the routes. The root stack is `src/app/_layout.ts
 
 | Route | File | What it does |
 | --- | --- | --- |
-| `/` | `src/app/(tabs)/index.tsx` | Private library. Due-led masonry of deck tiles |
+| `/` | `src/app/(tabs)/index.tsx` | Private library. Due-led masonry of deck tiles. Public theme decks are listed when the library is empty, and linked for everyone |
 | `/settings` | `src/app/(tabs)/settings.tsx` | Local name, avatar, PWA install |
-| `/seeds` | `src/app/seeds.tsx` | Shows the bundled list. Remix copies it and replaces this screen with the new deck |
+| `/public` | `src/app/public/index.tsx` | Public theme decks available to every install |
+| `/public/[id]` | `src/app/public/[id].tsx` | Reads one public theme deck. Add to library copies a private deck |
+| `/seeds` | `src/app/seeds.tsx` | HKDSE writing seed, plus a door to the public theme decks |
 | `/deck/[id]` | `src/app/deck/[id]/index.tsx` | Title, fields, recipe summary, review-misses switch, card previews, delete |
 | `/deck/[id]/recipe` | `recipe.tsx` | Mode, prompt field, answer field. Each tap is saved immediately |
 | `/deck/[id]/session` | `session.tsx` | Practice, one card at a time |
@@ -169,9 +171,11 @@ The filename slug is `exportBaseName`: lowercased, accents stripped, non-alphanu
 
 A `SeedList` (`src/seeds/types.ts`) is id, title, summary, disclaimer, fields, recipe, and cards of values. It is a module, not a database row.
 
-`hkdseWritingSeed` is the only list: 40 cards, fields `headword`, `part of speech`, `sense`, `pattern`, `example`, `paper`, recall from `sense` to `headword`.
+`hkdseWritingSeed` is the writing list: 40 cards, fields `headword`, `part of speech`, `sense`, `pattern`, `example`, `paper`, recall from `sense` to `headword`.
 
-`remixSeed` inserts a new deck, copies the seed id and title into `parent_id` and `parent_title`, copies fields and cards under new ids, and returns the deck id. Attempts are not part of a seed. Leaving the Seeds screen without remixing writes nothing.
+`edbThemeSeeds` is the theme pack: about 3000 cards across ten decks, fields `word`, `meaning`, `example`, `related words`, `pair`, `level`, recall from `meaning` to `word`. The meaning carries the English sense and a short traditional Chinese gloss. `publicThemeDecks` lists those ten as public decks. Every install can open them from Home or `/public`. Adding one copies a private deck.
+
+`remixSeed` inserts a new deck, copies the seed id and title into `parent_id` and `parent_title`, copies fields and cards under new ids, and returns the deck id. Attempts are not part of a seed. The copy is private. `deckIdForParent` finds the newest copy already made from that public deck. Leaving a public deck without adding it writes nothing.
 
 ## UI
 

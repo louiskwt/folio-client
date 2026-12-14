@@ -2,7 +2,7 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { router, Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -68,8 +68,8 @@ export default function NewDeckScreen() {
     }
   }, [busy, coverTone, coverUri, previewTitle]);
 
-  const openSeeds = useCallback(() => {
-    router.push('/seeds');
+  const openPublic = useCallback(() => {
+    router.push('/public' as Href);
   }, []);
 
   return (
@@ -119,8 +119,8 @@ export default function NewDeckScreen() {
         </View>
 
         <Button label="Continue" kind="primary" onPress={continueCreate} styles={styles} disabled={busy} />
-        <Button label="Remix HKDSE writing" onPress={openSeeds} styles={styles} />
-        <Text style={styles.meta}>A remix copies the bundled list into a private deck on this device.</Text>
+        <Button label="Open public decks" onPress={openPublic} styles={styles} />
+        <Text style={styles.meta}>Public theme decks are available to everyone. Adding one copies it into this library.</Text>
       </ScrollView>
     </>
   );

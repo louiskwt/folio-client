@@ -1,4 +1,4 @@
-// Root stack: tabs shell, deck setup, deck stack, seeds.
+// Root stack: tabs shell, deck setup, deck stack, seeds, public theme decks.
 // Fonts load before the splash hides, then the database opens so Home can read it synchronously on focus.
 
 import {
@@ -55,6 +55,8 @@ export default function RootLayout() {
         <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'card' }} />
         <Stack.Screen name="deck/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
+        <Stack.Screen name="public/index" options={{ title: 'Public decks' }} />
+        <Stack.Screen name="public/[id]" options={{ title: 'Public deck' }} />
       </Stack>
     </GestureHandlerRootView>
   );
