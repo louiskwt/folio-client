@@ -11,13 +11,11 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Platform, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { syncDueSnapshot } from '@/api/push';
 import { prepareDatabase } from '@/db/client';
 import { fonts, useStackScreenOptions } from '@/ui/theme';
-import { registerPushWorker } from '@/web/pwa';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -47,22 +45,6 @@ export default function RootLayout() {
     };
   }, [fontsReady]);
 
-  useEffect(() => {
-    if (!databaseReady) {
-      return;
-    }
-    if (Platform.OS === 'web') {
-      void registerPushWorker();
-    }
-    void syncDueSnapshot();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void syncDueSnapshot();
-      }
-    });
-    return () => sub.remove();
-  }, [databaseReady]);
-
   if (!fontsReady || !databaseReady) return null;
 
   return (
@@ -73,8 +55,6 @@ export default function RootLayout() {
         <Stack.Screen name="deck/new" options={{ title: 'New deck', presentation: 'card' }} />
         <Stack.Screen name="deck/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="seeds" options={{ title: 'Seeds' }} />
-        <Stack.Screen name="discover/[id]" options={{ title: 'Deck' }} />
-        <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       </Stack>
     </GestureHandlerRootView>
   );

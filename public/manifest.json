@@ -1,13 +1,13 @@
 {
   "name": "Folio",
   "short_name": "Folio",
-  "description": "Private study decks on this device, with a quiet reminder when Practice or Review is ready.",
+  "description": "Private study decks on this device.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "orientation": "any",
+  "background_color": "#f3f4f1",
+  "theme_color": "#f3f4f1",
   "icons": [
     {
       "src": "/icons/icon-192.png",

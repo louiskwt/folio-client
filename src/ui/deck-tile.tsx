@@ -23,17 +23,20 @@ type DeckTileProps = {
   height?: number;
   /** Title and card count drawn on top of a cover. */
   showMetaOnCover?: boolean;
+  /** Due plates lead: taller and marked in pine ink. */
+  lead?: boolean;
 };
 
 const TILE_RATIOS = [1.25, 1.35, 1.45, 1.55, 1.65] as const;
 
-/** Stagger portrait heights so two columns read as masonry without loading cover dimensions. */
-export function tileHeightFor(id: string, columnWidth: number): number {
+/** Stagger portrait heights so columns read as masonry without loading cover dimensions. */
+export function tileHeightFor(id: string, columnWidth: number, lead = false): number {
   let hash = 0;
   for (let i = 0; i < id.length; i += 1) {
     hash = (hash + id.charCodeAt(i) * (i + 1)) % TILE_RATIOS.length;
   }
-  return Math.round(columnWidth * TILE_RATIOS[hash]);
+  const ratio = TILE_RATIOS[hash] + (lead ? 0.28 : 0);
+  return Math.round(columnWidth * ratio);
 }
 
 function countLabel(count: number) {
@@ -46,6 +49,7 @@ export const DeckTile = memo(function DeckTile({
   onPress,
   height,
   showMetaOnCover = false,
+  lead = false,
 }: DeckTileProps) {
   const [failedCover, setFailedCover] = useState<string | null>(null);
   const coverUri = item.coverUri && failedCover !== item.coverUri ? item.coverUri : null;
@@ -60,16 +64,23 @@ export const DeckTile = memo(function DeckTile({
     }
   }, [item.coverUri]);
 
-  const meta = item.dueLabel ? `${countLabel(item.cardCount)} · ${item.dueLabel}` : countLabel(item.cardCount);
+  const count = countLabel(item.cardCount);
+  const due = item.dueLabel;
+  const a11y = due ? `${item.title}, ${count}, ${due}` : `${item.title}, ${count}`;
   const titleColor = coverTitleColor(item.coverTone);
   const sizeStyle = height != null ? { height, width: '100%' as const } : { aspectRatio: tileAspect, width: '100%' as const };
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${meta}`}
+      accessibilityLabel={a11y}
       onPress={handlePress}
-      style={({ pressed }) => [styles.tile, sizeStyle, pressed ? styles.tilePressed : undefined]}
+      style={({ pressed }) => [
+        styles.tile,
+        lead ? styles.tileDue : undefined,
+        sizeStyle,
+        pressed ? styles.tilePressed : undefined,
+      ]}
     >
       {coverUri ? (
         <>
@@ -84,7 +95,10 @@ export const DeckTile = memo(function DeckTile({
             <Text style={[styles.tileTitle, { color: titleColor }]} numberOfLines={4}>
               {item.title}
             </Text>
-            {showMetaOnCover ? <Text style={[styles.tileMeta, { color: titleColor }]}>{meta}</Text> : null}
+            {showMetaOnCover && due ? (
+              <Text style={[styles.tileDueMeta, { color: titleColor }]}>{due}</Text>
+            ) : null}
+            {showMetaOnCover ? <Text style={[styles.tileMeta, { color: titleColor }]}>{count}</Text> : null}
           </View>
         </>
       ) : (
@@ -92,7 +106,8 @@ export const DeckTile = memo(function DeckTile({
           <Text style={styles.tileTitle} numberOfLines={4}>
             {item.title}
           </Text>
-          <Text style={styles.tileMeta}>{meta}</Text>
+          {due ? <Text style={styles.tileDueMeta}>{due}</Text> : null}
+          <Text style={styles.tileMeta}>{count}</Text>
         </View>
       )}
     </Pressable>

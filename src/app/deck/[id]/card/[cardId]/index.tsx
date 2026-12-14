@@ -21,7 +21,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { syncPublicDeck } from '@/api/discovery';
 import { faceForField, fieldForFace, MAX_WORDS, valuesForFields, wordCount, type CardFace, type Recipe } from '@/domain';
 import { deleteCard, getCard, getDeckDetail, saveCard } from '@/db/decks';
 import {
@@ -235,7 +234,6 @@ export default function CardEditScreen() {
     if (saved.id !== savedId) {
       setSavedId(saved.id);
     }
-    syncPublicDeck(id);
     return { id: saved.id };
   }, [id, savedId, values]);
 
@@ -312,7 +310,6 @@ export default function CardEditScreen() {
         style: 'destructive',
         onPress: () => {
           deleteCard(id, cardId);
-          syncPublicDeck(id);
           router.back();
         },
       },

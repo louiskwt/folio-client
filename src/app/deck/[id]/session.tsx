@@ -2,7 +2,6 @@
 // and is the only control that moves the card's rung. Hint marks the showing assisted; flip does not reveal the answer.
 
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dimensions,
@@ -13,8 +12,6 @@ import {
   TextInput,
   View,
   type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -40,8 +37,6 @@ import {
   type Scaffold,
   type SessionKind,
 } from '@/domain';
-import { recordStudy } from '@/api/discovery';
-import { syncDueSnapshot } from '@/api/push';
 import { getSessionPlan, recordAttempt, type SessionItem, type SessionPlan } from '@/db/decks';
 import { saveReflection } from '@/db/memory';
 import { Button } from '@/ui/button';
@@ -87,14 +82,12 @@ export default function SessionScreen() {
   const [index, setIndex] = useState(0);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
-  const stats = useRef({ reviewed: 0, mastered: 0 });
 
   useEffect(() => {
     const next = getSessionPlan(id, kind);
     setPlan(next);
     setIndex(0);
     setReady(true);
-    stats.current = { reviewed: 0, mastered: 0 };
   }, [id, kind]);
 
   const advance = useCallback(() => {
@@ -105,12 +98,7 @@ export default function SessionScreen() {
     router.back();
   }, []);
 
-  const onGraded = useCallback((verdict: 'right' | 'wrong', assisted: boolean) => {
-    stats.current.reviewed += 1;
-    if (verdict === 'right' && !assisted) {
-      stats.current.mastered += 1;
-    }
-  }, []);
+  const onGraded = useCallback((_verdict: 'right' | 'wrong', _assisted: boolean) => {}, []);
 
   const finish = useCallback(() => {
     const saved = saveReflection(id, note);
@@ -129,13 +117,6 @@ export default function SessionScreen() {
   const ended = ready && plan != null && count > 0 && index >= count;
   const title = kind === 'review' ? 'Review' : 'Practice';
 
-  useEffect(() => {
-    if (!ended) {
-      return;
-    }
-    void recordStudy(id, stats.current).catch(() => undefined);
-    void syncDueSnapshot();
-  }, [ended, id]);
   const offerInstall = ended && Platform.OS === 'web' && !isStandaloneDisplay();
   const item = plan && index < count ? plan.items[index] : undefined;
 
@@ -703,6 +684,36 @@ function CardShowing({
     onCheck();
   }, [advanceAnimated, onCheck, scoredRight, scoredWrong]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target != null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (event.key === 'Enter' && !typing) {
+        event.preventDefault();
+        onCheckFab();
+        return;
+      }
+      if (typing) {
+        return;
+      }
+      if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && plan.kind === 'practice') {
+        event.preventDefault();
+        advanceAnimated();
+      }
+      if ((event.key === 'h' || event.key === 'H') && plan.kind === 'practice') {
+        event.preventDefault();
+        onHint();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [advanceAnimated, onCheckFab, onHint, plan.kind]);
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -881,56 +892,22 @@ function CardShowing({
       </GestureDetector>
       <View style={styles.sessionFabRow}>
         {plan.kind === 'practice' ? (
-          <Fab
-            label="Skip"
-            symbol="xmark"
-            fallback="×"
-            tint={palette.text}
-            circleStyle={styles.sessionFabCircle}
-            styles={styles}
-            onPress={advanceAnimated}
-          />
+          <SessionAction label="Skip" styles={styles} onPress={advanceAnimated} />
         ) : scored ? null : (
-          <Fab
-            label="Miss"
-            symbol="arrow.uturn.backward"
-            fallback="↺"
-            tint={palette.text}
-            circleStyle={styles.sessionFabCircle}
-            styles={styles}
-            onPress={onMiss}
-          />
+          <SessionAction label="Miss" styles={styles} onPress={onMiss} />
         )}
         {plan.kind === 'practice' ? (
-          <Fab
+          <SessionAction
             label="Hint"
-            symbol="lightbulb"
-            fallback="💡"
-            tint={palette.text}
-            circleStyle={[styles.sessionFabCircle, hintUsed ? styles.sessionFabCirclePressed : undefined]}
             styles={styles}
+            pressed={hintUsed}
             onPress={onHint}
           />
         ) : null}
-        <Fab
+        <SessionAction
           label={scoredRight || scoredWrong ? 'Next' : 'Check'}
-          symbol={scoredRight || scoredWrong ? 'arrow.right' : 'checkmark'}
-          fallback={scoredRight || scoredWrong ? '→' : '✓'}
-          tint={
-            scoredRight
-              ? palette.background
-              : scoredWrong
-                ? palette.background
-                : palette.tabActiveText
-          }
-          circleStyle={[
-            styles.sessionFabCircle,
-            scoredRight
-              ? styles.sessionFabCircleGood
-              : scoredWrong
-                ? styles.sessionFabCircleBad
-                : styles.sessionFabCircleCheck,
-          ]}
+          filled
+          tone={scoredRight ? 'good' : scoredWrong ? 'bad' : 'check'}
           styles={styles}
           popScale={checkFabScale}
           onPress={onCheckFab}
@@ -964,47 +941,48 @@ function Chip({
   );
 }
 
-function Fab({
+function SessionAction({
   label,
-  symbol,
-  fallback,
-  tint,
-  circleStyle,
   styles,
-  popScale,
   onPress,
+  filled = false,
+  pressed = false,
+  tone = 'check',
+  popScale,
 }: {
   label: string;
-  symbol: 'xmark' | 'lightbulb' | 'checkmark' | 'arrow.right' | 'arrow.uturn.backward';
-  fallback: string;
-  tint: string;
-  circleStyle: StyleProp<ViewStyle>;
   styles: AppStyles;
-  popScale?: SharedValue<number>;
   onPress: () => void;
+  filled?: boolean;
+  pressed?: boolean;
+  tone?: 'check' | 'good' | 'bad';
+  popScale?: SharedValue<number>;
 }) {
   const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: popScale?.value ?? 1 }],
   }));
+  const fillStyle = filled
+    ? tone === 'good'
+      ? styles.sessionFabCircleGood
+      : tone === 'bad'
+        ? styles.sessionFabCircleBad
+        : styles.sessionFabCircleCheck
+    : styles.sessionFabCircle;
+  const labelStyle = filled ? styles.sessionFabLabelOnFill : styles.sessionFabLabel;
   return (
-    <View style={styles.sessionFab}>
-      <Animated.View style={popStyle}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={onPress}
-          style={({ pressed }) => [circleStyle, pressed ? styles.sessionFabCirclePressed : undefined]}
-        >
-          <SymbolView
-            name={symbol}
-            size={22}
-            tintColor={tint}
-            fallback={<Text style={{ color: tint, fontSize: 20 }}>{fallback}</Text>}
-          />
-        </Pressable>
-      </Animated.View>
-      <Text style={styles.sessionFabLabel}>{label}</Text>
-    </View>
+    <Animated.View style={[styles.sessionFab, popStyle]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed: down }) => [
+          fillStyle,
+          pressed || down ? styles.sessionFabCirclePressed : undefined,
+        ]}
+      >
+        <Text style={labelStyle}>{label}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 

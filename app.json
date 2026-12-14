@@ -3,7 +3,7 @@
     "name": "Folio",
     "slug": "folio",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "folio",
     "userInterfaceStyle": "automatic",
@@ -25,9 +25,9 @@
       "bundler": "metro",
       "name": "Folio",
       "shortName": "Folio",
-      "themeColor": "#000000",
-      "backgroundColor": "#000000",
-      "description": "Private study decks, with a quiet reminder when Practice or Review is ready."
+      "themeColor": "#f3f4f1",
+      "backgroundColor": "#f3f4f1",
+      "description": "Private study decks on this device."
     },
     "plugins": [
       [

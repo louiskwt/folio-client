@@ -1,5 +1,5 @@
 // Light and dark stylesheets, built once. Screens take useAppStyles() and pass that object into Button and list rows.
-// Colors match folio-site + planned-mocks (dark #000 / surface #16181c / lavender tab active). Bricolage file names ignore fontWeight.
+// Due-led paper library: mill paper + pine ink. Bricolage file names ignore fontWeight.
 
 import { Platform, StyleSheet, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
 
@@ -16,7 +16,7 @@ export const space = {
   lg: 16,
   xl: 20,
   xxl: 28,
-  tabClearance: 96,
+  tabClearance: 32,
 } as const;
 
 export const radii = {
@@ -50,13 +50,13 @@ type Palette = {
   switchOn: string;
   /** Switch track when the control is off. A visible gray, not the page background. */
   switchOff: string;
-  /** Knob on an on-switch. Dark on the light lavender, white on the deep lavender. */
+  /** Knob on an on-switch. */
   switchThumbOn: string;
   tabInactive: string;
   tabBar: string;
   /**
    * Semantic interrupt for dismiss / destructive labels (Cancel, Delete, errors).
-   * Cool rose, keyed to Folio lavender — not Material peach or fire-engine red.
+   * Cool rose for Cancel / Delete / errors — not a primary CTA.
    */
   danger: string;
   /** Soft fill behind danger outlines (Cancel pill, danger buttons). */
@@ -67,25 +67,25 @@ type Palette = {
 };
 
 const light: Palette = {
-  background: '#f7f7f5',
-  surface: '#ffffff',
-  surfacePressed: '#f0f0ee',
-  text: '#0f0f0f',
-  secondary: '#536471',
-  border: '#e7e7e5',
-  accent: '#334155',
-  accentPressed: '#0f172a',
-  accentText: '#f7f7f5',
-  cta: '#4f5d95',
-  ctaPressed: '#3d4a78',
+  background: '#f3f4f1',
+  surface: '#fcfdfb',
+  surfacePressed: '#e7eae4',
+  text: '#1b211c',
+  secondary: '#5c675e',
+  border: '#d5dbd4',
+  accent: '#1f6a4e',
+  accentPressed: '#17553e',
+  accentText: '#f3f4f1',
+  cta: '#1f6a4e',
+  ctaPressed: '#17553e',
   ctaText: '#ffffff',
-  tabActive: '#4f5d95',
+  tabActive: '#1f6a4e',
   tabActiveText: '#ffffff',
-  switchOn: '#4f5d95',
-  switchOff: '#c8c8c6',
+  switchOn: '#1f6a4e',
+  switchOff: '#c5cbc3',
   switchThumbOn: '#ffffff',
-  tabInactive: '#6b7280',
-  tabBar: '#ffffff',
+  tabInactive: '#6d746e',
+  tabBar: '#fcfdfb',
   danger: '#b42318',
   dangerWash: '#fdeceb',
   dangerWashPressed: '#f9d7d4',
@@ -94,25 +94,25 @@ const light: Palette = {
 };
 
 const dark: Palette = {
-  background: '#000000',
-  surface: '#16181c',
-  surfacePressed: '#222529',
-  text: '#e7e9ea',
-  secondary: '#8b98a5',
-  border: '#2f3336',
-  accent: '#4a5568',
-  accentPressed: '#64748b',
-  accentText: '#f8fafc',
-  cta: '#6b75c4',
-  ctaPressed: '#5a63a8',
-  ctaText: '#ffffff',
-  tabActive: '#c4c8ff',
-  tabActiveText: '#0f0f0f',
-  switchOn: '#c4c8ff',
-  switchOff: '#63666d',
-  switchThumbOn: '#1a1c1a',
-  tabInactive: '#9ca3af',
-  tabBar: '#1a1a1a',
+  background: '#161714',
+  surface: '#22241f',
+  surfacePressed: '#2c2f28',
+  text: '#eceee8',
+  secondary: '#a3aa9e',
+  border: '#3a3e37',
+  accent: '#7eb89a',
+  accentPressed: '#9dccb3',
+  accentText: '#161714',
+  cta: '#7eb89a',
+  ctaPressed: '#6aa686',
+  ctaText: '#161714',
+  tabActive: '#7eb89a',
+  tabActiveText: '#161714',
+  switchOn: '#7eb89a',
+  switchOff: '#5c6158',
+  switchThumbOn: '#161714',
+  tabInactive: '#9aa194',
+  tabBar: '#22241f',
   danger: '#ff8e8a',
   dangerWash: '#2a1716',
   dangerWashPressed: '#3a1f1d',
@@ -458,11 +458,11 @@ function createStyles(colors: Palette) {
     },
     primaryButton: {
       ...button,
-      backgroundColor: colors.accent,
+      backgroundColor: colors.cta,
     },
     primaryButtonText: {
       ...buttonText,
-      color: colors.accentText,
+      color: colors.ctaText,
     },
     secondaryButton: {
       ...button,
@@ -485,7 +485,7 @@ function createStyles(colors: Palette) {
       color: colors.danger,
     },
     primaryPressed: {
-      backgroundColor: colors.accentPressed,
+      backgroundColor: colors.ctaPressed,
     },
     secondaryPressed: {
       borderColor: colors.accent,
@@ -633,13 +633,40 @@ function createStyles(colors: Palette) {
       color: colors.danger,
       fontSize: 14,
     },
+    pageShell: {
+      alignSelf: 'center',
+      flex: 1,
+      maxWidth: 1120,
+      width: '100%',
+    },
+    stackColumn: {
+      alignSelf: 'center',
+      maxWidth: 440,
+      width: '100%',
+    },
+    sessionColumn: {
+      alignSelf: 'center',
+      maxWidth: 480,
+      width: '100%',
+    },
     tile: {
       backgroundColor: colors.surface,
       borderColor: colors.border,
-      borderRadius: radii.lg,
+      borderRadius: radii.md,
       borderWidth: 1,
       overflow: 'hidden',
       width: '100%',
+    },
+    tileDue: {
+      borderColor: colors.accent,
+      borderWidth: 1.5,
+    },
+    tileGhost: {
+      backgroundColor: colors.surfacePressed,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderStyle: 'dashed',
+      borderWidth: 1,
     },
     tilePressed: {
       opacity: 0.88,
@@ -675,10 +702,19 @@ function createStyles(colors: Palette) {
       marginTop: space.sm,
       textAlign: 'center',
     },
+    tileDueMeta: {
+      ...label,
+      color: colors.accent,
+      fontSize: 13,
+      marginTop: space.sm,
+      textAlign: 'center',
+    },
     iconButton: {
       alignItems: 'center',
       backgroundColor: colors.surface,
-      borderRadius: radii.pill,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
       height: 40,
       justifyContent: 'center',
       width: 40,
@@ -809,7 +845,7 @@ function createStyles(colors: Palette) {
     },
     sessionSheet: {
       alignSelf: 'center',
-      maxWidth: 340,
+      maxWidth: 480,
       position: 'relative',
       width: '100%',
     },
@@ -866,10 +902,13 @@ function createStyles(colors: Palette) {
       height: '100%',
     },
     sessionEnd: {
+      alignSelf: 'center',
       flex: 1,
       gap: space.lg,
       justifyContent: 'center',
+      maxWidth: 480,
       paddingHorizontal: space.xl,
+      width: '100%',
     },
     sessionEndTitle: {
       fontFamily: fonts.bold,
@@ -888,7 +927,7 @@ function createStyles(colors: Palette) {
     },
     sessionDone: {
       ...button,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.cta,
       borderRadius: radii.md,
     },
     sessionDonePressed: {
@@ -896,34 +935,41 @@ function createStyles(colors: Palette) {
     },
     sessionDoneText: {
       ...buttonText,
-      color: colors.tabActive,
+      color: colors.ctaText,
     },
     sessionFabRow: {
-      alignItems: 'flex-start',
+      alignItems: 'stretch',
       flexDirection: 'row',
-      justifyContent: 'space-evenly',
+      gap: space.sm,
+      justifyContent: 'center',
+      paddingTop: space.sm,
     },
     sessionFab: {
-      alignItems: 'center',
-      gap: space.sm,
-      minWidth: 72,
+      flex: 1,
+      maxWidth: 140,
     },
     sessionFabCircle: {
       alignItems: 'center',
       backgroundColor: colors.surface,
-      borderRadius: radii.pill,
-      height: 56,
+      borderColor: colors.border,
+      borderRadius: radii.md,
+      borderWidth: 1,
       justifyContent: 'center',
-      width: 56,
+      minHeight: 48,
+      paddingHorizontal: space.md,
+      paddingVertical: space.md,
     },
     sessionFabCircleCheck: {
-      backgroundColor: colors.tabActive,
+      backgroundColor: colors.cta,
+      borderColor: colors.cta,
     },
     sessionFabCircleGood: {
       backgroundColor: colors.good,
+      borderColor: colors.good,
     },
     sessionFabCircleBad: {
       backgroundColor: colors.danger,
+      borderColor: colors.danger,
     },
     sessionFabIconOnGood: {
       color: colors.background,
@@ -943,9 +989,16 @@ function createStyles(colors: Palette) {
       opacity: 0.72,
     },
     sessionFabLabel: {
-      ...text,
-      color: colors.secondary,
-      fontSize: 13,
+      ...buttonText,
+      color: colors.text,
+      fontSize: 16,
+      textAlign: 'center',
+    },
+    sessionFabLabelOnFill: {
+      ...buttonText,
+      color: colors.ctaText,
+      fontSize: 16,
+      textAlign: 'center',
     },
     rungLabel: {
       ...text,
@@ -1196,7 +1249,7 @@ function createStyles(colors: Palette) {
     headerCta: {
       alignItems: 'center',
       backgroundColor: colors.cta,
-      borderRadius: radii.pill,
+      borderRadius: radii.md,
       justifyContent: 'center',
       minHeight: 32,
       paddingHorizontal: 14,

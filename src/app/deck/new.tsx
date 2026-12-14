@@ -1,17 +1,15 @@
-// Full-screen blank-deck setup: name, visibility, optional cover, live Home-tile preview.
+// Full-screen blank-deck setup: name, optional cover, live Home-tile preview. Seeds remix is a second door.
 
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
-import { loadAccount } from '@/api/account';
-import { discoveryConfigured, syncPublicDeck } from '@/api/discovery';
 import { persistCoverImage, sampleCoverTone } from '@/db/cover';
 import { createDeck } from '@/db/decks';
 import { createId } from '@/db/ids';
-import type { CoverTone, Visibility } from '@/domain';
+import type { CoverTone } from '@/domain';
 import { Button } from '@/ui/button';
 import { DeckTile } from '@/ui/deck-tile';
 import { useAppStyles, usePalette } from '@/ui/theme';
@@ -20,32 +18,10 @@ export default function NewDeckScreen() {
   const styles = useAppStyles();
   const palette = usePalette();
   const [title, setTitle] = useState('');
-  const [visibility, setVisibility] = useState<Visibility>('private');
   const [coverUri, setCoverUri] = useState<string | null>(null);
   const [coverTone, setCoverTone] = useState<CoverTone | null>(null);
   const [busy, setBusy] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
   const draftKey = useMemo(() => createId(), []);
-
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-      loadAccount()
-        .then((account) => {
-          if (!cancelled) {
-            setSignedIn(account != null);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setSignedIn(false);
-          }
-        });
-      return () => {
-        cancelled = true;
-      };
-    }, []),
-  );
 
   const previewTitle = title.trim() || 'Untitled deck';
 
@@ -82,18 +58,19 @@ export default function NewDeckScreen() {
     try {
       const id = createDeck({
         title: previewTitle,
-        visibility,
+        visibility: 'private',
         coverUri,
         coverTone,
       });
-      if (visibility === 'public') {
-        syncPublicDeck(id);
-      }
       router.replace({ pathname: '/deck/[id]', params: { id } });
     } finally {
       setBusy(false);
     }
-  }, [busy, coverTone, coverUri, previewTitle, visibility]);
+  }, [busy, coverTone, coverUri, previewTitle]);
+
+  const openSeeds = useCallback(() => {
+    router.push('/seeds');
+  }, []);
 
   return (
     <>
@@ -113,38 +90,6 @@ export default function NewDeckScreen() {
             style={styles.input}
             value={title}
           />
-        </View>
-
-        <View style={styles.stack}>
-          <Text style={styles.label}>Visibility</Text>
-          <View style={styles.radioRow}>
-            {(['private', 'public'] as const).map((option) => {
-              const selected = visibility === option;
-              return (
-                <Pressable
-                  key={option}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  onPress={() => setVisibility(option)}
-                  style={styles.radioOption}
-                >
-                  <View style={[styles.radioOuter, selected ? styles.radioOuterSelected : null]}>
-                    {selected ? <View style={styles.radioInner} /> : null}
-                  </View>
-                  <Text style={styles.body}>{option === 'private' ? 'Private' : 'Public'}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {visibility === 'public' ? (
-            <Text style={styles.meta}>
-              {!discoveryConfigured()
-                ? 'Discovery is coming. Public decks still stay on this phone until sync exists.'
-                : signedIn
-                  ? 'This deck is published for discovery. Study on this phone stays local.'
-                  : 'Sign in from Settings to publish this deck. Study on this phone stays local.'}
-            </Text>
-          ) : null}
         </View>
 
         <View style={styles.stack}>
@@ -174,6 +119,8 @@ export default function NewDeckScreen() {
         </View>
 
         <Button label="Continue" kind="primary" onPress={continueCreate} styles={styles} disabled={busy} />
+        <Button label="Remix HKDSE writing" onPress={openSeeds} styles={styles} />
+        <Text style={styles.meta}>A remix copies the bundled list into a private deck on this device.</Text>
       </ScrollView>
     </>
   );
