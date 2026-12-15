@@ -1,42 +1,22 @@
-// One public theme deck. The cards stay in the bundle until the learner adds a private copy.
+// One public theme deck. Browse the same swipe stack as a private copy; add copies it into the library.
 
-import { FlashList } from '@shopify/flash-list';
 import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { memo, useCallback, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 
+import { cardFlip } from '@/domain';
 import { deckIdForParent, remixSeed } from '@/db/decks';
 import { edbThemeSeeds } from '@/seeds/edb';
 import type { SeedList } from '@/seeds/types';
 import { Button } from '@/ui/button';
+import { CardStack } from '@/ui/card-stack';
 import { routeParam } from '@/ui/route-param';
-import { useAppStyles, type AppStyles } from '@/ui/theme';
+import { useAppStyles } from '@/ui/theme';
 
 const seedsById = new Map<string, SeedList>();
 for (const seed of edbThemeSeeds) {
   seedsById.set(seed.id, seed);
 }
-
-type PublicCard = {
-  id: string;
-  word: string;
-  meaning: string;
-  level: string;
-};
-
-function keyExtractor(item: PublicCard) {
-  return item.id;
-}
-
-const CardRow = memo(function CardRow({ item, styles }: { item: PublicCard; styles: AppStyles }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowTitle}>{item.word}</Text>
-      <Text style={styles.body}>{item.meaning}</Text>
-      {item.level ? <Text style={styles.rowMeta}>{item.level}</Text> : null}
-    </View>
-  );
-});
 
 export default function PublicDeckScreen() {
   const styles = useAppStyles();
@@ -55,15 +35,10 @@ export default function PublicDeckScreen() {
 
   const cards = useMemo(() => {
     if (!seed) return [];
-    const next: PublicCard[] = [];
+    const next: { id: string; preview: string; back: string }[] = [];
     for (let index = 0; index < seed.cards.length; index += 1) {
-      const values = seed.cards[index].values;
-      next.push({
-        id: `${seed.id}-${index}`,
-        word: values.word ?? '',
-        meaning: values.meaning ?? '',
-        level: values.level ?? '',
-      });
+      const flip = cardFlip(seed.cards[index].values, seed.fields, seed.recipe);
+      next.push({ id: `${seed.id}-${index}`, preview: flip.face, back: flip.back });
     }
     return next;
   }, [seed]);
@@ -75,7 +50,6 @@ export default function PublicDeckScreen() {
     try {
       const deckId = remixSeed(seed);
       setCopyId(deckId);
-      router.push({ pathname: '/deck/[id]', params: { id: deckId } });
     } catch {
       setError('Could not add this deck to the library. Try again.');
     } finally {
@@ -87,35 +61,6 @@ export default function PublicDeckScreen() {
     if (!copyId) return;
     router.push({ pathname: '/deck/[id]', params: { id: copyId } });
   }, [copyId]);
-
-  const renderItem = useCallback(
-    ({ item }: { item: PublicCard }) => <CardRow item={item} styles={styles} />,
-    [styles],
-  );
-
-  const header = useMemo(() => {
-    if (!seed) return null;
-    return (
-      <View style={[styles.block, { gap: 8, marginBottom: 8 }]}>
-        <Text style={styles.meta}>Public</Text>
-        <Text style={styles.rowTitle}>{seed.title}</Text>
-        <Text style={styles.rowMeta}>{seed.cards.length} cards</Text>
-        <Text style={styles.body}>{seed.summary}</Text>
-        <Text style={styles.meta}>{seed.disclaimer}</Text>
-        <Text style={styles.body}>Ask meaning, check word. Adding this deck copies it into your private library.</Text>
-        {copyId ? <Button label="Open your copy" kind="primary" onPress={openCopy} styles={styles} /> : null}
-        <Button
-          label={copyId ? 'Add another copy' : 'Add to library'}
-          kind={copyId ? 'secondary' : 'primary'}
-          onPress={addCopy}
-          styles={styles}
-          disabled={busy}
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Text style={styles.label}>Cards</Text>
-      </View>
-    );
-  }, [addCopy, busy, copyId, error, openCopy, seed, styles]);
 
   if (!seed) {
     return (
@@ -132,15 +77,35 @@ export default function PublicDeckScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: seed.title }} />
-      <View style={styles.pageShell}>
-        <FlashList
-          data={cards}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          ListHeaderComponent={header}
-          contentContainerStyle={styles.listContent}
-        />
-      </View>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[styles.listContent, styles.pageShell, { alignSelf: 'center' }]}
+      >
+        <View style={[styles.block, { gap: 14 }]}>
+          <Text style={styles.meta}>Public</Text>
+          <Text style={styles.rowTitle}>{seed.title}</Text>
+          <Text style={styles.rowMeta}>{seed.cards.length} cards</Text>
+          <Text style={styles.body}>{seed.summary}</Text>
+          <Text style={styles.body}>
+            Ask {seed.recipe.promptField}, check {seed.recipe.answerField}. Adding copies this deck into your private
+            library.
+          </Text>
+          {copyId ? <Button label="Open your copy" kind="primary" onPress={openCopy} styles={styles} /> : null}
+          <Button
+            label={copyId ? 'Add another copy' : 'Add to library'}
+            kind={copyId ? 'secondary' : 'primary'}
+            onPress={addCopy}
+            styles={styles}
+            disabled={busy}
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Text style={styles.label}>Cards</Text>
+          <View style={styles.stackColumn}>
+            <CardStack deckId={seed.id} cards={cards} />
+          </View>
+          <Text style={styles.meta}>{seed.disclaimer}</Text>
+        </View>
+      </ScrollView>
     </View>
   );
 }

@@ -3,15 +3,23 @@
 
 Reads data/edb/wordlist_KS1-4.xlsx, writes data/edb/index.json, and emits
 src/seeds/edb/*.ts. WordNet under data/edb/wordnet is a local gloss source.
+
+The TSV at data/edb/zh-glosses.tsv is the source of truth for public theme decks.
+Each row is word, pos, zh. A meaning is one to three Chinese glosses, joined with " / ".
+
+  python3 scripts/build-edb-seeds.py --glosses-only   # repair the TSV only
+  python3 scripts/build-edb-seeds.py                  # emit seed modules from the TSV
 """
 
 from __future__ import annotations
 
+import argparse
+import csv
 import json
 import re
 import zipfile
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,8 +27,79 @@ SOURCE = ROOT / "data" / "edb" / "wordlist_KS1-4.xlsx"
 INDEX_PATH = ROOT / "data" / "edb" / "index.json"
 WORDNET = ROOT / "data" / "edb" / "wordnet"
 CEDICT = ROOT / "data" / "edb" / "cedict.txt"
+GLOSS_PATH = ROOT / "data" / "edb" / "zh-glosses.tsv"
 OUT_DIR = ROOT / "src" / "seeds" / "edb"
 DICT_WORDS = Path("/usr/share/dict/words")
+GLOSS_FIELDS = (
+    "word",
+    "pos",
+    "zh",
+)
+COLLOQUIAL_BITS = ("瞎子",)
+GLOSS_STATUSES = {"proposed", "reviewed"}
+MAX_ZH = 3
+ZH_JOIN = " / "
+TSV_POS = {
+    "noun",
+    "verb",
+    "adjective",
+    "adverb",
+    "number",
+    "word",
+    "determiner",
+    "preposition",
+    "pronoun",
+    "conjunction",
+    "article",
+    "prefix",
+}
+WORD_ALIASES = {
+    "neon light": "neon",
+}
+# Produce, ingredients, and table food currently sitting in Science.
+FOOD_TO_CULTURE = {
+    "apricot",
+    "avocado",
+    "banana",
+    "bean",
+    "berry",
+    "cabbage",
+    "carrot",
+    "chestnut",
+    "cherry",
+    "chicken",
+    "clam",
+    "coconut",
+    "corn",
+    "cucumber",
+    "currant",
+    "cuttlefish",
+    "durian",
+    "egg",
+    "fresh",
+    "fruit",
+    "grape",
+    "grapefruit",
+    "lobster",
+    "onion",
+    "papaya",
+    "peach",
+    "pepper",
+    "pineapple",
+    "plum",
+    "potato",
+    "prawn",
+    "pumpkin",
+    "salmon",
+    "shrimp",
+    "squid",
+    "straw",
+    "turkey",
+    "turnip",
+    "vegetable",
+    "watermelon",
+    "wheat",
+}
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
@@ -814,16 +893,19 @@ def zh_keys(word: str, pos: str) -> list[str]:
     return unique
 
 
-def chinese_for(word: str, pos: str, index: dict[str, list[tuple[str, bool]]], freq: dict[str, int]) -> str:
+def propose_cedict(
+    word: str, pos: str, index: dict[str, list[tuple[str, bool]]], freq: dict[str, int]
+) -> tuple[str, list[str]]:
     found: list[tuple[str, bool]] = []
     for key in zh_keys(word, pos):
         found.extend(index.get(key, []))
         if found:
             break
     if not found:
-        return HAND_ZH.get(word.lower().strip(), "")
+        return "", []
+
     def everyday(trad: str) -> bool:
-        return all("\u4e00" <= char <= "\u9fff" for char in trad)
+        return bool(trad) and all("\u4e00" <= char <= "\u9fff" for char in trad)
 
     short = [item for item in found if len(item[0]) <= 6 and everyday(item[0])]
     pool = short or [item for item in found if everyday(item[0])] or found
@@ -831,29 +913,169 @@ def chinese_for(word: str, pos: str, index: dict[str, list[tuple[str, bool]]], f
     def rank(item: tuple[str, bool]) -> tuple:
         trad, is_first = item
         length = len(trad)
-        length_rank = {2: 0, 3: 1, 4: 2, 1: 4}.get(length, 3 + length)
+        if length == 2:
+            length_rank = 0
+        elif length == 1:
+            length_rank = 1
+        elif length == 3:
+            length_rank = 2
+        else:
+            length_rank = 2 + length
+        colloquial = 1 if any(bit in trad for bit in COLLOQUIAL_BITS) else 0
         common = sum(freq.get(char, 0) for char in trad) / max(length, 1)
-        return (0 if is_first else 1, length_rank, -common, trad)
+        return (colloquial, 0 if is_first else 1, length_rank, -common, trad)
 
-    chosen = min(pool, key=rank)[0]
-    if len(chosen) == 1:
-        hand = HAND_ZH.get(word.lower().strip())
-        if hand:
-            return hand
-    return chosen
+    ordered: list[str] = []
+    for trad, _is_first in sorted(pool, key=rank):
+        if trad not in ordered:
+            ordered.append(trad)
+    return (ordered[0] if ordered else ""), ordered[:6]
 
 
-def attach_chinese(word: str, meaning: str, index: dict[str, list[tuple[str, bool]]], freq: dict[str, int]) -> str:
-    english = meaning.split(" · ", 1)[0].strip()
-    label = english.split(".", 1)[0].strip().lower()
-    pos = label if label in {"noun", "verb", "adjective", "adverb", "preposition", "pronoun", "word"} else "word"
-    zh = chinese_for(word, pos, index, freq)
-    if not zh:
-        return english
-    combined = f"{english} · {zh}"
-    if len(combined.split()) <= 40:
-        return combined
-    return f"{clip_words(english, 30)} · {zh}"
+def split_zh(value: str) -> list[str]:
+    text = re.sub(r"\s+", " ", (value or "").strip())
+    if not text:
+        return []
+    tokens = text.split(" ")
+    if tokens[-1] in GLOSS_STATUSES:
+        text = " ".join(tokens[:-1]).strip()
+    if not text:
+        return []
+    parts: list[str] = []
+    for raw in re.split(r"[/／]", text):
+        item = raw.strip()
+        if not item:
+            continue
+        bits = item.split(" ")
+        if len(bits) == 2 and bits[0] == bits[1]:
+            item = bits[0]
+        if item not in parts:
+            parts.append(item)
+        if len(parts) == MAX_ZH:
+            break
+    return parts
+
+
+def join_zh(parts: list[str]) -> str:
+    unique: list[str] = []
+    for item in parts:
+        item = item.strip()
+        if item and item not in unique:
+            unique.append(item)
+        if len(unique) == MAX_ZH:
+            break
+    return ZH_JOIN.join(unique)
+
+
+def clean_zh(value: str) -> str:
+    return join_zh(split_zh(value))
+
+
+def format_meaning(zh: str) -> str:
+    return clean_zh(zh)
+
+
+def repair_tsv_fields(word: str, pos: str, zh: str) -> tuple[str, str, str]:
+    word = (word or "").strip()
+    pos = (pos or "").strip()
+    zh = (zh or "").strip()
+    pos_alt = "|".join(sorted(TSV_POS, key=len, reverse=True))
+    if not pos:
+        match = re.match(rf"^(.+?)\s+({pos_alt})\s+(.+)$", word)
+        if match:
+            word, pos, zh = match.group(1).strip(), match.group(2), match.group(3).strip()
+    else:
+        match = re.match(rf"^({pos_alt})\s+(.+)$", pos)
+        if match:
+            pos = match.group(1)
+            extra = match.group(2).strip()
+            if extra and not zh:
+                zh = extra
+    if pos not in TSV_POS:
+        pos = "word"
+    return word, pos, clean_zh(zh)
+
+
+def normalize_gloss_row(row: dict[str, str]) -> dict[str, str]:
+    word, pos, zh = repair_tsv_fields(row.get("word") or "", row.get("pos") or "", row.get("zh") or "")
+    return {"word": word, "pos": pos, "zh": zh}
+
+
+def pos_from_meaning(meaning: str, fallback: str = "word") -> str:
+    label = meaning.split(".", 1)[0].strip().lower()
+    if label in {"noun", "verb", "adjective", "adverb", "preposition", "pronoun", "word"}:
+        return label
+    return fallback or "word"
+
+
+def gloss_key(word: str, pos: str) -> tuple[str, str]:
+    return (word.lower().strip(), (pos or "word").strip().lower())
+
+
+def gloss_flag(zh: str, candidates: list[str]) -> str:
+    parts = split_zh(zh)
+    if not parts:
+        return "missing"
+    for part in parts:
+        if any(bit in part for bit in COLLOQUIAL_BITS):
+            return "check"
+        shorter = [item for item in candidates if 0 < len(item) < len(part)]
+        if shorter and len(part) >= 3:
+            return "check"
+    return ""
+
+
+def load_gloss_ledger() -> dict[tuple[str, str], dict[str, str]]:
+    ledger: dict[tuple[str, str], dict[str, str]] = {}
+    if not GLOSS_PATH.exists():
+        return ledger
+    with GLOSS_PATH.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        for raw in reader:
+            if not raw or not (raw.get("word") or "").strip():
+                continue
+            row = {field: (raw.get(field) or "").strip() for field in GLOSS_FIELDS}
+            row = normalize_gloss_row(row)
+            if not row["word"]:
+                continue
+            ledger[gloss_key(row["word"], row["pos"])] = row
+    return ledger
+
+
+def save_gloss_ledger(ledger: dict[tuple[str, str], dict[str, str]], order: list[tuple[str, str]]) -> None:
+    seen: set[tuple[str, str]] = set()
+    rows: list[dict[str, str]] = []
+    for key in order:
+        row = ledger.get(key)
+        if not row or key in seen:
+            continue
+        rows.append(row)
+        seen.add(key)
+    leftovers = [row for key, row in ledger.items() if key not in seen]
+    leftovers.sort(key=lambda row: (row.get("word", ""), row.get("pos", "")))
+    rows.extend(leftovers)
+    with GLOSS_PATH.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(GLOSS_FIELDS), delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: row.get(field, "") for field in GLOSS_FIELDS})
+
+
+def resolve_gloss(
+    ledger: dict[tuple[str, str], dict[str, str]],
+    word: str,
+    pos: str,
+    cedict_zh: str,
+    refresh_proposed: bool,
+) -> str:
+    key = gloss_key(word, pos)
+    hand = clean_zh(HAND_ZH.get(word.lower().strip(), ""))
+    engine = hand or clean_zh(cedict_zh)
+    row = ledger.get(key)
+    old_zh = clean_zh(row.get("zh", "")) if row else ""
+    zh = engine if (not old_zh or refresh_proposed) else old_zh
+    ledger[key] = {"word": word, "pos": pos, "zh": zh}
+    return zh
 
 
 def meaning_from(word: str, pos: str, entry: dict | None, theme_title: str, hint: str, common: set[str] | None = None) -> str:
@@ -1070,7 +1292,7 @@ def write_seed_file(slug: str, cards: list[dict[str, str]]) -> None:
     ]
     for card in cards:
         lines.append("  {")
-        for key in ("word", "meaning", "example", "related words", "pair", "level"):
+        for key in ("word", "pos", "meaning", "example", "related words", "pair", "level"):
             lines.append(f"    {ts_string(key)}: {ts_string(card[key])},")
         lines.append("  },")
     lines.append("];")
@@ -1078,251 +1300,174 @@ def write_seed_file(slug: str, cards: list[dict[str, str]]) -> None:
     (OUT_DIR / f"{slug}.ts").write_text("\n".join(lines), encoding="utf-8")
 
 
-def main() -> None:
+def load_tsv_rows() -> list[dict[str, str]]:
+    if not GLOSS_PATH.exists():
+        return []
+    rows: list[dict[str, str]] = []
+    index_of: dict[tuple[str, str], int] = {}
+    with GLOSS_PATH.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        for raw in reader:
+            word, pos, zh = repair_tsv_fields(raw.get("word") or "", raw.get("pos") or "", raw.get("zh") or "")
+            if not word:
+                continue
+            row = {"word": word, "pos": pos, "zh": zh}
+            key = gloss_key(word, pos)
+            if key in index_of:
+                rows[index_of[key]] = row
+            else:
+                index_of[key] = len(rows)
+                rows.append(row)
+    return rows
+
+
+def save_tsv_rows(rows: list[dict[str, str]]) -> None:
+    with GLOSS_PATH.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(GLOSS_FIELDS), delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({field: row.get(field, "") for field in GLOSS_FIELDS})
+
+
+def fill_empty_zh(rows: list[dict[str, str]]) -> None:
+    cedict_index, cedict_freq = load_cedict()
+    for row in rows:
+        if row["zh"]:
+            continue
+        zh, _candidates = propose_cedict(row["word"], row["pos"], cedict_index, cedict_freq)
+        hand = clean_zh(HAND_ZH.get(row["word"].lower().strip(), ""))
+        row["zh"] = hand or clean_zh(zh)
+
+
+def seed_theme_queues() -> dict[str, deque[str]]:
+    queues: dict[str, deque[str]] = defaultdict(deque)
+    for theme_id in THEME_ORDER:
+        path = OUT_DIR / f"{THEMES[theme_id][0]}.ts"
+        if not path.exists():
+            continue
+        for word in re.findall(r'"word": "([^"]+)"', path.read_text(encoding="utf-8")):
+            queues[word.lower()].append(theme_id)
+    return queues
+
+
+def theme_for_row(
+    word: str,
+    queues: dict[str, deque[str]],
+    last_theme: dict[str, str],
+    cats_by_word: dict[str, set[str]],
+    sizes: dict[str, int],
+) -> str:
+    lookup = WORD_ALIASES.get(word.lower(), word)
+    key = lookup.lower()
+    if key in FOOD_TO_CULTURE:
+        queued = queues.get(key)
+        if queued:
+            queued.popleft()
+        last_theme[key] = "108"
+        return "108"
+    queued = queues.get(key)
+    if queued:
+        theme = queued.popleft()
+        last_theme[key] = theme
+        return theme
+    if key in last_theme:
+        return last_theme[key]
+    cats = cats_by_word.get(lookup) or cats_by_word.get(word) or cats_by_word.get(key) or set()
+    theme = choose_theme(cats, sizes) if cats else None
+    if theme not in THEMES:
+        theme = keyword_theme(word)
+    if theme not in THEMES:
+        theme = "110"
+    last_theme[key] = theme
+    return theme
+
+
+def publish_seeds(rows: list[dict[str, str]]) -> dict:
     book = load_workbook(SOURCE)
     pos_names = {row["posid"]: row["name"] for row in book["poslist"]}
     ks_by_word = {row["word"].strip(): row["ksid"].strip() for row in book["alpha"]}
-    alpha_words = set(ks_by_word)
-
-    pos_by_word: dict[str, str] = {}
-    for row in book["wordlist"]:
-        word = row["word"].strip()
-        if word not in pos_by_word:
-            pos_by_word[word] = POS_LABEL.get(pos_names.get(row["posid"], ""), "word")
-
     related_by_word: dict[str, list[str]] = defaultdict(list)
     for row in book["related"]:
         head = row["word"].strip()
         form = clean_related(row["wordrelated"])
         if form and form not in related_by_word[head]:
             related_by_word[head].append(form)
-
-    hints = {}
-    for row in book["examples"]:
-        hints[row["word"].strip()] = (row.get("eg1") or "").strip()
-
     cats_by_word: dict[str, set[str]] = defaultdict(set)
     for row in book["wordlistcat"]:
         cats_by_word[row["wordid"].strip()].add(row["catid"].strip())
-
     sizes: dict[str, int] = defaultdict(int)
     for cats in cats_by_word.values():
         for cid in cats:
             sizes[cid] += 1
 
-    index_rows = []
-    for source, ks in ks_by_word.items():
-        index_rows.append(
-            {
-                "source": source,
-                "word": display_word(source),
-                "ks": ks,
-                "pos": pos_by_word.get(source, ""),
-                "categories": sorted(cats_by_word.get(source, [])),
-                "related": related_by_word.get(source, []),
-                "hint": hints.get(source, ""),
-            }
-        )
-    INDEX_PATH.write_text(json.dumps({"words": index_rows}, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    dictionary = set()
-    if DICT_WORDS.exists():
-        dictionary = {line.strip().lower() for line in DICT_WORDS.read_text(errors="replace").splitlines()}
-
-    indexes, synsets = load_wordnet()
-
-    candidates = []
-    for source, ks in ks_by_word.items():
-        word = display_word(source)
-        if not word or is_prefix(source) or is_prefix(word):
-            continue
-        if len(word) == 1:
-            continue
-        cats = set(cats_by_word.get(source, set()))
-        pos = pos_by_word.get(source, "")
-        if word.lower() in GRAMMAR_TERMS:
-            continue
-        if word.lower() in FUNCTION_WORDS and pos not in {"noun", "verb", "adjective", "adverb"}:
-            continue
-        if cats and cats <= {"111"}:
-            continue
-        theme = choose_theme(cats, sizes) if cats else None
-        if theme == "112" or theme is None:
-            guessed = keyword_theme(word)
-            if guessed:
-                theme = guessed
-            elif theme == "112":
-                theme = "110" if pos == "adjective" else "108"
-            elif not cats:
-                theme = None
-        if theme not in THEMES:
-            continue
-        candidates.append(
-            {
-                "source": source,
-                "word": word,
-                "ks": ks if ks in {"1", "2", "3", "4"} else "3",
-                "pos": pos or "word",
-                "theme": theme,
-                "related": list(related_by_word.get(source, [])),
-                "hint": hints.get(source, ""),
-                "sense": sense_number(source),
-                "categorized": bool(cats),
-            }
-        )
-
-    # Also include categorized words that are missing from alpha but present in category tags.
-    for source, cats in cats_by_word.items():
-        if source in alpha_words:
-            continue
-        word = display_word(source)
-        if not word or is_prefix(word):
-            continue
-        theme = choose_theme(set(cats), sizes)
-        if theme == "112" or theme is None:
-            theme = keyword_theme(word) or ("110" if pos_by_word.get(source) == "adjective" else "108")
-        if theme not in THEMES:
-            continue
-        candidates.append(
-            {
-                "source": source,
-                "word": word,
-                "ks": "3",
-                "pos": pos_by_word.get(source, "word"),
-                "theme": theme,
-                "related": list(related_by_word.get(source, [])),
-                "hint": hints.get(source, ""),
-                "sense": sense_number(source),
-                "categorized": True,
-            }
-        )
-
-    def rank(item: dict) -> tuple:
-        return (int(item["ks"]), 0 if item["categorized"] else 1, item["word"], item["source"])
-
-    ks13 = [item for item in candidates if item["ks"] in {"1", "2", "3"} and (item["categorized"] or keyword_theme(item["word"]))]
-    ks4 = [item for item in candidates if item["ks"] == "4" and (item["categorized"] or keyword_theme(item["word"]))]
-    ks13.sort(key=rank)
-    ks4.sort(key=rank)
-
-    selected = []
-    seen_source = set()
-    seen_card = set()
-
-    def add_item(item: dict) -> bool:
-        key = (item["theme"], item["word"].lower(), item["sense"], item["source"])
-        if item["source"] in seen_source:
-            return False
-        card_key = (item["theme"], item["word"].lower(), item["sense"])
-        if card_key in seen_card:
-            return False
-        seen_source.add(item["source"])
-        seen_card.add(card_key)
-        selected.append(item)
-        return True
-
-    for item in ks13:
-        add_item(item)
-
-    modern_slots = sum(len(rows) for rows in MODERN.values())
-    target = 3000
-    room_for_ks4 = max(0, target - len(selected) - modern_slots)
-    added_ks4 = 0
-    for item in ks4:
-        if added_ks4 >= room_for_ks4 and len(selected) + modern_slots >= target - 20:
-            break
-        if add_item(item):
-            added_ks4 += 1
-        if len(selected) >= target - modern_slots:
-            break
-
-    # If still short, add remaining KS4 and then uncategorized leftovers already filtered.
-    if len(selected) + modern_slots < target - 40:
-        for item in ks4:
-            add_item(item)
-            if len(selected) >= target - modern_slots:
-                break
-
-    known_words = {item["word"].lower() for item in selected}
-    modern_cards: dict[str, list[dict[str, str]]] = defaultdict(list)
-    for theme_id, rows in MODERN.items():
-        for word, pos, level, meaning, example, related, pair in rows:
-            if word.lower() in known_words:
-                continue
-            known_words.add(word.lower())
-            modern_cards[theme_id].append(
-                {
-                    "word": word,
-                    "meaning": clip_words(meaning if meaning.startswith(pos) else f"{pos}. {meaning}", 22),
-                    "example": example,
-                    "related words": related,
-                    "pair": pair,
-                    "level": level,
-                }
-            )
-
+    queues = seed_theme_queues()
+    last_theme: dict[str, str] = {}
     by_theme: dict[str, list[dict[str, str]]] = {cid: [] for cid in THEME_ORDER}
-    for item in selected:
-        related = []
-        for form in item["related"]:
-            if form.lower() != item["word"].lower() and form not in related:
-                related.append(form)
-        for extra in family_extras(item["word"], known_words, dictionary):
-            if extra not in related and extra != item["word"].lower() and extra in known_words:
-                related.append(extra)
-        related = related[:6]
-        entry = wordnet_entry(indexes, synsets, item["word"], item["pos"], item["sense"])
-        meaning = meaning_from(item["word"], item["pos"], entry, THEMES[item["theme"]][1], item["hint"], known_words)
-        example = example_for(item["word"], item["pos"], item["theme"], item["ks"])
-        pair = pair_for(item["word"], item["pos"], item["theme"], entry, related, meaning)
-        by_theme[item["theme"]].append(
+    missing_zh: list[str] = []
+    for row in rows:
+        zh = format_meaning(row["zh"])
+        if not zh:
+            missing_zh.append(row["word"])
+            continue
+        theme_id = theme_for_row(row["word"], queues, last_theme, cats_by_word, sizes)
+        related = list(related_by_word.get(row["word"], []))[:6]
+        ks = ks_by_word.get(row["word"], "3")
+        if ks not in {"1", "2", "3", "4"}:
+            ks = "3"
+        by_theme[theme_id].append(
             {
-                "word": item["word"],
-                "meaning": meaning,
-                "example": example,
+                "word": row["word"],
+                "pos": row["pos"],
+                "meaning": zh,
+                "example": example_for(row["word"], row["pos"], theme_id, ks),
                 "related words": ", ".join(related),
-                "pair": pair,
-                "level": level_for(item["ks"], item["word"], item["theme"]),
-                "_level": level_for(item["ks"], item["word"], item["theme"]),
-                "_word": item["word"].lower(),
+                "pair": pair_for(row["word"], row["pos"], theme_id, None, related, zh),
+                "level": level_for(ks, row["word"], theme_id),
             }
         )
 
-    for theme_id, cards in modern_cards.items():
-        for card in cards:
-            card["_level"] = card["level"]
-            card["_word"] = card["word"].lower()
-            by_theme[theme_id].append(card)
-
-    cedict_index, cedict_freq = load_cedict()
+    summary: dict[str, int] = {}
     total = 0
-    summary = {}
-    missing_zh = []
     for theme_id in THEME_ORDER:
         cards = by_theme[theme_id]
-        cards.sort(key=lambda card: (card["_level"], card["_word"]))
-        clean = []
-        for card in cards:
-            meaning = attach_chinese(card["word"], card["meaning"], cedict_index, cedict_freq)
-            if " · " not in meaning:
-                missing_zh.append(card["word"])
-            clean.append(
-                {
-                    "word": card["word"],
-                    "meaning": meaning,
-                    "example": card["example"],
-                    "related words": card["related words"],
-                    "pair": card["pair"],
-                    "level": card["level"],
-                }
-            )
         slug = THEMES[theme_id][0]
-        write_seed_file(slug, clean)
-        summary[slug] = len(clean)
-        total += len(clean)
-
+        write_seed_file(slug, cards)
+        summary[slug] = len(cards)
+        total += len(cards)
     write_index_module()
-    print(json.dumps({"total": total, "decks": summary, "selected": len(selected), "missing_zh": missing_zh, "missing_zh_count": len(missing_zh)}, indent=2))
+    write_public_catalog(summary)
+    remove_stale_seed_files()
+    return {"total": total, "decks": summary, "missing_zh": missing_zh, "missing_zh_count": len(missing_zh)}
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build EDB theme seeds")
+    parser.add_argument(
+        "--glosses-only",
+        action="store_true",
+        help="Update data/edb/zh-glosses.tsv without writing seed modules",
+    )
+    parser.add_argument(
+        "--refresh-proposed",
+        action="store_true",
+        help="Fill blank zh from CEDICT/HAND; never overwrites a gloss you already wrote",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    rows = load_tsv_rows()
+    if args.refresh_proposed:
+        fill_empty_zh(rows)
+    save_tsv_rows(rows)
+    if args.glosses_only:
+        print(json.dumps({"rows": len(rows), "path": str(GLOSS_PATH.relative_to(ROOT)), "emitted": False}, indent=2))
+        return
+    result = publish_seeds(rows)
+    result["path"] = str(GLOSS_PATH.relative_to(ROOT))
+    result["emitted"] = True
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 def write_index_module() -> None:
@@ -1335,10 +1480,10 @@ def write_index_module() -> None:
         lines.append(f"import {{ cards as {slug}Cards }} from './{slug}';")
     lines += [
         "",
-        "const FIELDS = ['word', 'meaning', 'example', 'related words', 'pair', 'level'];",
+        "const FIELDS = ['word', 'pos', 'meaning', 'example', 'related words', 'pair', 'level'];",
         "const RECIPE = { promptField: 'meaning', answerField: 'word', mode: 'recall' as const };",
         "const DISCLAIMER =",
-        "  'Original study cards based on the curriculum wordlist. English meanings, examples, and pairs are original. Each meaning also has a short traditional Chinese gloss. This is not an official or endorsed pack.';",
+        "  'Original study cards based on the curriculum wordlist. Meanings are short traditional Chinese glosses. English examples and pairs are original. This is not an official or endorsed pack.';",
         "",
         "function pack(",
         "  id: string,",
@@ -1369,5 +1514,42 @@ def write_index_module() -> None:
     (OUT_DIR / "index.ts").write_text("\n".join(lines), encoding="utf-8")
 
 
+def write_public_catalog(summary: dict[str, int]) -> None:
+    lines = [
+        "// Public theme decks every install can open. Card text stays in the theme modules,",
+        "// so Home can list these without loading the cards.",
+        "",
+        "export type PublicDeckSummary = {",
+        "  id: string;",
+        "  title: string;",
+        "  summary: string;",
+        "  cardCount: number;",
+        "  visibility: 'public';",
+        "};",
+        "",
+        "export const publicThemeDecks: PublicDeckSummary[] = [",
+    ]
+    for theme_id in THEME_ORDER:
+        slug, title, blurb = THEMES[theme_id]
+        lines.append("  {")
+        lines.append(f"    id: {ts_string('seed-edb-' + slug)},")
+        lines.append(f"    title: {ts_string(title)},")
+        lines.append(f"    summary: {ts_string(blurb)},")
+        lines.append(f"    cardCount: {summary.get(slug, 0)},")
+        lines.append("    visibility: 'public',")
+        lines.append("  },")
+    lines.append("];")
+    lines.append("")
+    (ROOT / "src" / "seeds" / "public-catalog.ts").write_text("\n".join(lines), encoding="utf-8")
+
+
+def remove_stale_seed_files() -> None:
+    keep = {THEMES[cid][0] for cid in THEME_ORDER} | {"index"}
+    for path in OUT_DIR.glob("*.ts"):
+        if path.stem not in keep:
+            path.unlink()
+
+
 if __name__ == "__main__":
     main()
+

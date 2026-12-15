@@ -15,6 +15,7 @@ import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { prepareDatabase } from '@/db/client';
+import { ensureThemeSeeds } from '@/db/theme-seeds';
 import { fonts, useStackScreenOptions } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,7 @@ export default function RootLayout() {
     let cancelled = false;
     prepareDatabase()
       .then(() => {
+        ensureThemeSeeds();
         if (!cancelled) setDatabaseReady(true);
       })
       .finally(() => {

@@ -24,7 +24,7 @@ export default function SeedsScreen() {
       <View style={styles.block}>
         <Text style={styles.rowTitle}>Public theme decks</Text>
         <Text style={styles.body}>
-          Science, politics, school, and the other theme decks are public. Anyone who opens Folio can read them and add a
+          Science, society, school, and the other theme decks are public. Anyone who opens Folio can read them and add a
           private copy.
         </Text>
         <Button label="Open public decks" kind="primary" onPress={openPublic} styles={styles} />

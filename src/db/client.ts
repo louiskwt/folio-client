@@ -2,8 +2,8 @@
 // getDatabase() returns that connection so a screen can read it synchronously on focus.
 // Web uses sql.js + IndexedDB (open-database.web.ts). Native uses expo-sqlite.
 //
-// user_version starts at 0. A new file is created at version 8 (recall targets plus reminder prefs).
-// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap; 6→7 launch schedule; 7→8 reminder prefs.
+// user_version starts at 0. A new file is created at version 9 (theme seed install ledger).
+// A version 1 file (pieces and rows) is renamed in place. Version 2→3 cover_uri; 3→4 profile; 4→5 rung and assisted; 5→6 phrase rung remap; 6→7 launch schedule; 7→8 reminder prefs; 8→9 installed_seeds.
 // Editing SCHEMA alone does not touch an existing file; each later column needs its own version branch.
 // foreign_keys is on, and these tables declare none. src/db/decks.ts deletes child rows itself.
 // cards."values" is a JSON object of field name to string. values is quoted because it is a SQL keyword.
@@ -122,6 +122,11 @@ CREATE TABLE IF NOT EXISTS profile (
   study_hour_minutes INTEGER NOT NULL DEFAULT 480,
   reminders_enabled INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS installed_seeds (
+  parent_id TEXT PRIMARY KEY NOT NULL,
+  installed_at INTEGER NOT NULL
+);
 `;
 
 const MIGRATION_V2 = `
@@ -168,7 +173,7 @@ function migrate(db: SQLiteDatabase) {
     db.execSync(
       `INSERT OR IGNORE INTO profile (id, name, avatar_uri, streak_days) VALUES (1, 'Ka Wing', NULL, 3)`,
     );
-    db.execSync('PRAGMA user_version = 8;');
+    db.execSync('PRAGMA user_version = 9;');
     return;
   }
   if (version < 2) {
@@ -210,6 +215,15 @@ CREATE TABLE IF NOT EXISTS profile (
     db.execSync('ALTER TABLE profile ADD COLUMN study_hour_minutes INTEGER NOT NULL DEFAULT 480;');
     db.execSync('ALTER TABLE profile ADD COLUMN reminders_enabled INTEGER NOT NULL DEFAULT 0;');
     db.execSync('PRAGMA user_version = 8;');
+  }
+  if (version < 9) {
+    db.execSync(`
+CREATE TABLE IF NOT EXISTS installed_seeds (
+  parent_id TEXT PRIMARY KEY NOT NULL,
+  installed_at INTEGER NOT NULL
+);
+`);
+    db.execSync('PRAGMA user_version = 9;');
   }
 }
 
