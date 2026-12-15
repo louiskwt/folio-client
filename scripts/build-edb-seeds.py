@@ -26,13 +26,13 @@ NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 
 THEMES = {
     "101": ("science", "Science", "Living things, materials, nature, and how the physical world works."),
-    "102": ("politics", "Politics", "Law, government, history, and public life."),
-    "103": ("fantasy", "Spiritual and fantasy", "Belief, myth, imagination, and stories beyond ordinary life."),
+    "102": ("society", "Society", "Law, government, history, and public life."),
+    "103": ("fiction", "Fiction", "Belief, myth, imagination, and stories beyond ordinary life."),
     "104": ("school", "School and learning", "Classroom language, study habits, and the work of learning."),
     "105": ("work", "Work", "Jobs, organisations, money, media, and tools of working life."),
     "106": ("travel", "Travel and leisure", "Food, clothes, sport, music, journeys, and free time."),
     "107": ("time", "Time and places", "Places, directions, dates, schedules, and the language of location."),
-    "108": ("society", "Society and people", "People, relationships, feelings, the body, and social life."),
+    "108": ("culture", "People and cultures", "People, relationships, feelings, the body, and social life."),
     "109": ("home", "Home, health and safety", "Home life, illness, hygiene, accidents, and staying safe."),
     "110": ("describing", "Describing things", "Materials, measures, shapes, colours, quality, and condition."),
 }
