@@ -920,6 +920,15 @@ export function recordAttempt(input: {
   });
 }
 
+/** The newest private copy made from this public deck, or null when none is on this device. */
+export function deckIdForParent(parentId: string): string | null {
+  const row = getDatabase().getFirstSync<{ id: string }>(
+    'SELECT id FROM decks WHERE parent_id = ? ORDER BY updated_at DESC LIMIT 1',
+    parentId,
+  );
+  return row?.id ?? null;
+}
+
 export function remixSeed(seed: SeedList): string {
   const db = getDatabase();
   const id = createId();

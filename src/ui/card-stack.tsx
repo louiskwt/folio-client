@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -27,7 +27,7 @@ export function CardStack({
 }: {
   deckId: string;
   cards: readonly StackCard[];
-  onOpen: (id: string) => void;
+  onOpen?: (id: string) => void;
 }) {
   const styles = useAppStyles();
   const palette = usePalette();
@@ -100,7 +100,7 @@ export function CardStack({
 
   const open = useCallback(() => {
     const card = cards[index];
-    if (card) {
+    if (card && onOpen) {
       onOpen(card.id);
     }
   }, [cards, index, onOpen]);
@@ -113,6 +113,7 @@ export function CardStack({
     });
   }, [reduced, spin]);
 
+  const canOpen = onOpen != null;
   const gesture = useMemo(
     () =>
       Gesture.Exclusive(
@@ -137,14 +138,14 @@ export function CardStack({
         Gesture.Tap()
           .maxDistance(18)
           .onEnd((event) => {
-            if (event.x >= width.value - 56 && event.y <= 56) {
+            if (canOpen && event.x >= width.value - 56 && event.y <= 56) {
               runOnJS(open)();
               return;
             }
             runOnJS(toggleFlip)();
           }),
       ),
-    [cards.length, drag, go, open, toggleFlip, width],
+    [canOpen, cards.length, drag, go, open, toggleFlip, width],
   );
 
   const frontStyle = useAnimatedStyle(() => ({
@@ -203,12 +204,17 @@ export function CardStack({
         <GestureDetector gesture={gesture}>
           <Animated.View
             accessible
-            accessibilityRole="button"
+            accessibilityRole={Platform.OS === 'web' ? 'none' : 'button'}
             accessibilityLabel={`${current.preview}, ${index + 1} of ${cards.length}`}
-            accessibilityHint="Swipe sideways to browse. Double tap to flip."
+            accessibilityHint={
+              onOpen
+                ? 'Swipe sideways to browse. Double tap to flip. Use Edit card to open.'
+                : 'Swipe sideways to browse. Double tap to flip.'
+            }
             accessibilityActions={[
               { name: 'increment', label: 'Next card' },
               { name: 'decrement', label: 'Previous card' },
+              ...(onOpen ? [{ name: 'edit' as const, label: 'Edit card' }] : []),
             ]}
             onAccessibilityAction={(event) => {
               if (event.nativeEvent.actionName === 'increment') {
@@ -216,6 +222,9 @@ export function CardStack({
               }
               if (event.nativeEvent.actionName === 'decrement') {
                 go(-1);
+              }
+              if (event.nativeEvent.actionName === 'edit') {
+                open();
               }
             }}
             style={[
@@ -251,21 +260,16 @@ export function CardStack({
                 {current.back}
               </Text>
             </Animated.View>
-            <View
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel="Edit card"
-              onAccessibilityTap={open}
-              pointerEvents="none"
-              style={sheet.pencil}
-            >
-              <SymbolView
-                name={'pencil' as 'plus'}
-                size={15}
-                tintColor={palette.secondary}
-                fallback={<Text style={{ color: palette.secondary, fontSize: 14 }}>Edit</Text>}
-              />
-            </View>
+            {onOpen ? (
+              <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={sheet.pencil}>
+                <SymbolView
+                  name={'pencil' as 'plus'}
+                  size={15}
+                  tintColor={palette.secondary}
+                  fallback={<Text style={{ color: palette.secondary, fontSize: 14 }}>Edit</Text>}
+                />
+              </View>
+            ) : null}
           </Animated.View>
         </GestureDetector>
       </View>
