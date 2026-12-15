@@ -46,6 +46,9 @@ example
 data/edb/wordnet/
 data/edb/cedict.txt
 
+# python
+__pycache__/
+
 # AI related folders
 .langchain/
 .deepseek/
