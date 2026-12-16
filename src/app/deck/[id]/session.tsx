@@ -892,7 +892,7 @@ function CardShowing({
       </GestureDetector>
       <View style={styles.sessionFabRow}>
         {plan.kind === 'practice' ? (
-          <SessionAction label="Skip" styles={styles} onPress={advanceAnimated} />
+          <SessionAction label="Skip" tone="skip" styles={styles} onPress={advanceAnimated} />
         ) : scored ? null : (
           <SessionAction label="Miss" styles={styles} onPress={onMiss} />
         )}
@@ -955,20 +955,24 @@ function SessionAction({
   onPress: () => void;
   filled?: boolean;
   pressed?: boolean;
-  tone?: 'check' | 'good' | 'bad';
+  tone?: 'check' | 'good' | 'bad' | 'skip';
   popScale?: SharedValue<number>;
 }) {
   const popStyle = useAnimatedStyle(() => ({
     transform: [{ scale: popScale?.value ?? 1 }],
   }));
-  const fillStyle = filled
-    ? tone === 'good'
-      ? styles.sessionFabCircleGood
-      : tone === 'bad'
-        ? styles.sessionFabCircleBad
-        : styles.sessionFabCircleCheck
-    : styles.sessionFabCircle;
-  const labelStyle = filled ? styles.sessionFabLabelOnFill : styles.sessionFabLabel;
+  const toneStyle =
+    tone === 'skip'
+      ? styles.sessionFabCircleSkip
+      : tone === 'good'
+        ? styles.sessionFabCircleGood
+        : tone === 'bad'
+          ? styles.sessionFabCircleBad
+          : filled
+            ? styles.sessionFabCircleCheck
+            : undefined;
+  const labelStyle =
+    tone === 'skip' ? styles.sessionFabLabelSkip : filled ? styles.sessionFabLabelOnFill : styles.sessionFabLabel;
   return (
     <Animated.View style={[styles.sessionFab, popStyle]}>
       <Pressable
@@ -976,7 +980,8 @@ function SessionAction({
         accessibilityLabel={label}
         onPress={onPress}
         style={({ pressed: down }) => [
-          fillStyle,
+          styles.sessionFabCircle,
+          toneStyle,
           pressed || down ? styles.sessionFabCirclePressed : undefined,
         ]}
       >

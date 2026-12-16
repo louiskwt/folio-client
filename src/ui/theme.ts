@@ -62,6 +62,8 @@ type Palette = {
   /** Soft fill behind danger outlines (Cancel pill, danger buttons). */
   dangerWash: string;
   dangerWashPressed: string;
+  /** Session Skip. A visible rose, quieter than the filled Check. */
+  skipWash: string;
   good: string;
   goodWash: string;
 };
@@ -89,6 +91,7 @@ const light: Palette = {
   danger: '#b42318',
   dangerWash: '#fdeceb',
   dangerWashPressed: '#f9d7d4',
+  skipWash: '#f6d2ce',
   good: '#1a6b45',
   goodWash: '#e5f4ec',
 };
@@ -116,6 +119,7 @@ const dark: Palette = {
   danger: '#ff8e8a',
   dangerWash: '#2a1716',
   dangerWashPressed: '#3a1f1d',
+  skipWash: '#5a302e',
   good: '#8ed4a8',
   goodWash: '#152218',
 };
@@ -963,6 +967,10 @@ function createStyles(colors: Palette) {
       backgroundColor: colors.cta,
       borderColor: colors.cta,
     },
+    sessionFabCircleSkip: {
+      backgroundColor: colors.skipWash,
+      borderColor: colors.danger,
+    },
     sessionFabCircleGood: {
       backgroundColor: colors.good,
       borderColor: colors.good,
@@ -991,6 +999,12 @@ function createStyles(colors: Palette) {
     sessionFabLabel: {
       ...buttonText,
       color: colors.text,
+      fontSize: 16,
+      textAlign: 'center',
+    },
+    sessionFabLabelSkip: {
+      ...buttonText,
+      color: colors.danger,
       fontSize: 16,
       textAlign: 'center',
     },
