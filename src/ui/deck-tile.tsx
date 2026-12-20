@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -11,6 +11,8 @@ export type DeckTileModel = {
   title: string;
   cardCount: number;
   coverUri: string | null;
+  /** Bundled seed still. Used when coverUri is null. */
+  coverSource?: ImageSource | null;
   coverTone?: CoverTone | null;
   dueLabel?: string | null;
 };
@@ -51,18 +53,23 @@ export const DeckTile = memo(function DeckTile({
   showMetaOnCover = false,
   lead = false,
 }: DeckTileProps) {
-  const [failedCover, setFailedCover] = useState<string | null>(null);
-  const coverUri = item.coverUri && failedCover !== item.coverUri ? item.coverUri : null;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const coverKey = item.coverUri ?? (item.coverSource != null ? `seed:${item.id}` : null);
+  const coverSource = coverKey && failedKey !== coverKey
+    ? item.coverUri
+      ? { uri: item.coverUri }
+      : item.coverSource ?? null
+    : null;
 
   const handlePress = useCallback(() => {
     onPress(item.id);
   }, [item.id, onPress]);
 
   const onCoverError = useCallback(() => {
-    if (item.coverUri) {
-      setFailedCover(item.coverUri);
+    if (coverKey) {
+      setFailedKey(coverKey);
     }
-  }, [item.coverUri]);
+  }, [coverKey]);
 
   const count = countLabel(item.cardCount);
   const due = item.dueLabel;
@@ -82,10 +89,10 @@ export const DeckTile = memo(function DeckTile({
         pressed ? styles.tilePressed : undefined,
       ]}
     >
-      {coverUri ? (
+      {coverSource ? (
         <>
           <Image
-            source={{ uri: coverUri }}
+            source={coverSource}
             style={styles.tileCover}
             contentFit="cover"
             recyclingKey={item.id}

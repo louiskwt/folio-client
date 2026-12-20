@@ -1,11 +1,13 @@
 // One public theme deck. Browse the same swipe stack as a private copy; add copies it into the library.
 
+import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { cardFlip } from '@/domain';
 import { deckIdForParent, remixSeed } from '@/db/decks';
+import { coverForSeed } from '@/seeds/covers';
 import { edbThemeSeeds } from '@/seeds/edb';
 import type { SeedList } from '@/seeds/types';
 import { Button } from '@/ui/button';
@@ -74,6 +76,8 @@ export default function PublicDeckScreen() {
     );
   }
 
+  const seedCover = coverForSeed(seed.id);
+
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: seed.title }} />
@@ -83,6 +87,11 @@ export default function PublicDeckScreen() {
       >
         <View style={[styles.block, { gap: 14 }]}>
           <Text style={styles.meta}>Public</Text>
+          {seedCover ? (
+            <View style={[styles.coverThumb, { alignSelf: 'flex-start', height: 72, width: 72 }]}>
+              <Image source={seedCover.source} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+            </View>
+          ) : null}
           <Text style={styles.rowTitle}>{seed.title}</Text>
           <Text style={styles.rowMeta}>{seed.cards.length} cards</Text>
           <Text style={styles.body}>{seed.summary}</Text>
