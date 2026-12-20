@@ -10,6 +10,7 @@ import { syncCoverTones } from '@/db/cover';
 import { listDecks, type DeckSummary } from '@/db/decks';
 import { listDueDecks } from '@/db/memory';
 import { dueTileLabel, parseDueKind, routeDueNotification } from '@/domain';
+import { coverForSeed } from '@/seeds/covers';
 import { publicThemeDecks } from '@/seeds/public-catalog';
 import { DeckTile, tileHeightFor } from '@/ui/deck-tile';
 import { IconButton } from '@/ui/icon-button';
@@ -57,12 +58,15 @@ const HomeTile = memo(function HomeTile({
   onPress: (id: string) => void;
 }) {
   const due = isDue(item);
+  const seedCover = item.coverUri ? null : coverForSeed(item.parentId);
   return (
     <View style={{ padding: 6 }}>
       <DeckTile
         item={{
           ...item,
           dueLabel: dueTileLabel(item.practiceWaiting, item.reviewWaiting),
+          coverSource: seedCover?.source ?? null,
+          coverTone: item.coverUri ? item.coverTone : seedCover?.tone ?? item.coverTone,
         }}
         styles={styles}
         onPress={onPress}
@@ -189,13 +193,22 @@ export default function HomeScreen() {
           </View>
         );
       }
+      const seedCover = coverForSeed(item.id);
       return (
         <View style={{ padding: 6 }}>
           <DeckTile
-            item={{ id: item.id, title: item.title, cardCount: item.cardCount, coverUri: null }}
+            item={{
+              id: item.id,
+              title: item.title,
+              cardCount: item.cardCount,
+              coverUri: null,
+              coverSource: seedCover?.source ?? null,
+              coverTone: seedCover?.tone ?? null,
+            }}
             styles={styles}
             onPress={openPublicDeck}
             height={tileHeightFor(item.id, columnWidth)}
+            showMetaOnCover
           />
         </View>
       );

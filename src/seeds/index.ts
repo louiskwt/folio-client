@@ -3,4 +3,6 @@
 export { hkdseWritingSeed } from './hkdse-writing';
 export { edbThemeSeeds } from './edb';
 export { publicThemeDecks } from './public-catalog';
+export { coverForSeed } from './covers';
 export type { SeedList } from './types';
+export type { SeedCover } from './covers';

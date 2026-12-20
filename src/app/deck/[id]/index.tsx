@@ -18,6 +18,7 @@ import {
   updateTitle,
   type DeckDetail,
 } from '@/db/decks';
+import { coverForSeed } from '@/seeds/covers';
 import { Button } from '@/ui/button';
 import { CardStack } from '@/ui/card-stack';
 import { DeckFieldsPanel } from '@/ui/deck-fields-panel';
@@ -165,11 +166,13 @@ export default function DeckScreen() {
       return null;
     }
     const canPractice = recipeIsPracticable(detail.recipe) && detail.cards.length > 0;
+    const seedCover = detail.coverUri ? null : coverForSeed(detail.parentId);
+    const coverSource = detail.coverUri ? { uri: detail.coverUri } : seedCover?.source;
     return (
       <View style={[styles.block, { gap: 14 }]}>
-        {detail.coverUri ? (
+        {coverSource ? (
           <View style={[styles.coverThumb, { alignSelf: 'flex-start', height: 72, width: 72 }]}>
-            <Image source={{ uri: detail.coverUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+            <Image source={coverSource} style={{ width: '100%', height: '100%' }} contentFit="cover" />
           </View>
         ) : null}
         {detail.parentTitle ? (

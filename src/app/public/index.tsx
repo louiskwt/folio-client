@@ -6,6 +6,7 @@ import { router, type Href } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { coverForSeed } from '@/seeds/covers';
 import { publicThemeDecks, type PublicDeckSummary } from '@/seeds/public-catalog';
 import { DeckTile, tileHeightFor } from '@/ui/deck-tile';
 import { useAppStyles, type AppStyles } from '@/ui/theme';
@@ -31,6 +32,7 @@ const PublicTile = memo(function PublicTile({
   columnWidth: number;
   onPress: (id: string) => void;
 }) {
+  const seedCover = coverForSeed(item.id);
   return (
     <View style={{ padding: 6 }}>
       <DeckTile
@@ -39,10 +41,13 @@ const PublicTile = memo(function PublicTile({
           title: item.title,
           cardCount: item.cardCount,
           coverUri: null,
+          coverSource: seedCover?.source ?? null,
+          coverTone: seedCover?.tone ?? null,
         }}
         styles={styles}
         onPress={onPress}
         height={tileHeightFor(item.id, columnWidth)}
+        showMetaOnCover
       />
       <Text style={[styles.meta, { paddingTop: 6 }]} numberOfLines={2}>
         Public · {item.summary}

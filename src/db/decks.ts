@@ -54,6 +54,7 @@ export type DeckSummary = {
   coverUri: string | null;
   coverTone: CoverTone | null;
   visibility: Visibility;
+  parentId: string | null;
   parentTitle: string | null;
   updatedAt: number;
   practiceWaiting: number;
@@ -65,6 +66,7 @@ export type DeckDetail = {
   title: string;
   coverUri: string | null;
   visibility: Visibility;
+  parentId: string | null;
   parentTitle: string | null;
   fields: string[];
   tested: Record<string, boolean>;
@@ -301,13 +303,14 @@ export function listDecks(now = Date.now()): DeckSummary[] {
       visibility: string;
       cover_uri: string | null;
       cover_tone: string | null;
+      parent_id: string | null;
       parent_title: string | null;
       updated_at: number;
       card_count: number;
       practice_waiting: number | null;
       review_waiting: number | null;
     }>(
-      `SELECT d.id, d.title, d.visibility, d.cover_uri, d.cover_tone, d.parent_title, d.updated_at,
+      `SELECT d.id, d.title, d.visibility, d.cover_uri, d.cover_tone, d.parent_id, d.parent_title, d.updated_at,
               COUNT(c.id) AS card_count,
               COALESCE(w.practice, 0) AS practice_waiting,
               COALESCE(w.review, 0) AS review_waiting
@@ -333,6 +336,7 @@ export function listDecks(now = Date.now()): DeckSummary[] {
       coverUri: row.cover_uri,
       coverTone: asCoverTone(row.cover_tone),
       visibility: asVisibility(row.visibility),
+      parentId: row.parent_id,
       parentTitle: row.parent_title,
       updatedAt: row.updated_at,
       practiceWaiting: row.practice_waiting ?? 0,
@@ -391,6 +395,7 @@ export function getDeckDetail(id: string): DeckDetail | null {
     coverUri: record.cover_uri,
     coverTone: asCoverTone(record.cover_tone),
     visibility: asVisibility(record.visibility),
+    parentId: record.parent_id,
     parentTitle: record.parent_title,
     fields,
     tested: testedForWrite(db, id, fields, recipe),
